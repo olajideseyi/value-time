@@ -278,6 +278,20 @@ async function processReminders(env:Env){
  }
 }
 
+
+async function processAbuPortalChecks(env:Env){
+ const base=env.SUPABASE_URL.replace(/\/$/,"");const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
+ const q=new URL(base+"/rest/v1/user_preferences");q.searchParams.set("select","user_id,timezone,abu_portal_check_times,push_enabled");q.searchParams.set("abu_portal_check_enabled","eq.true");
+ const r=await fetch(q,{headers});if(!r.ok)throw new Error("ABU portal preferences query failed: "+r.status);
+ const prefs=await r.json() as any[];const now=new Date();
+ for(const p of prefs){const tz=p.timezone||"Africa/Lagos";const parts=new Intl.DateTimeFormat("en-CA",{timeZone:tz,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const day=parts.find(x=>x.type==="year")!.value+"-"+parts.find(x=>x.type==="month")!.value+"-"+parts.find(x=>x.type==="day")!.value;const hm=new Intl.DateTimeFormat("en-GB",{timeZone:tz,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);if(!(p.abu_portal_check_times||[]).some((t:string)=>String(t).slice(0,5)===hm))continue;
+  const key="abu-portal-check:"+day+":"+hm;const check=new URL(base+"/rest/v1/reminders");check.searchParams.set("select","id");check.searchParams.set("user_id","eq."+p.user_id);check.searchParams.set("source_key","eq."+key+":in_app");check.searchParams.set("limit","1");const cr=await fetch(check,{headers});if(!cr.ok||(await cr.json() as unknown[]).length)continue;
+  const rows:any[]=[{user_id:p.user_id,title:"Check your ABU portal",message:"Please check for new assignments, deadline changes, announcements and anything requiring your attention.",channel:"in_app",due_at:now.toISOString(),status:"pending",source_key:key+":in_app"}];
+  if(p.push_enabled)rows.push({...rows[0],channel:"push",source_key:key+":push"});
+  const saved=await fetch(base+"/rest/v1/reminders",{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(rows)});if(!saved.ok)console.error("ABU portal reminder insert failed",await saved.text());
+ }
+}
+
 async function processDailySummaries(env:Env){
  if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return;
  const base=env.SUPABASE_URL.replace(/\/$/,"");
@@ -343,6 +357,7 @@ export default {async scheduled(_event:WorkerScheduledController,env:Env,ctx:Wor
   runScheduledJob("upcoming_item_reminders",()=>processUpcomingItemReminders(env)),
   runScheduledJob("recurring_tasks",()=>processRecurringTasks(env)),
   runScheduledJob("pending_reminders",()=>processReminders(env)),
-  runScheduledJob("daily_summaries",()=>processDailySummaries(env))
+  runScheduledJob("daily_summaries",()=>processDailySummaries(env)),
+  runScheduledJob("abu_portal_checks",()=>processAbuPortalChecks(env))
  ]));
 },async fetch(request:Request,env:Env){const config=checkRequiredConfig(env);return Response.json({service:"value-time-reminder-worker",status:config.missing.length?"configuration_incomplete":"running",required_missing:config.missing,optional_present:config.optional},{headers:{"Cache-Control":"no-store"}});}};
