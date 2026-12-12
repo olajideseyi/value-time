@@ -204,3 +204,24 @@
 .team-share-note{margin:12px 0;padding:13px;border:1px solid #dbe6fa;background:#f6f9ff;border-radius:10px;display:grid;gap:10px}
 .team-share-note p{margin:0;font-size:11px;line-height:1.7;color:#53647e;overflow-wrap:anywhere}
 .team-share-note .secondary-button{width:max-content}
+
+.project-board-wrap{margin:18px 0 24px}
+.project-board-summary{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:0 0 13px;color:#738096;font-size:10px}
+.project-board-summary span{background:#fff;border:1px solid var(--line);border-radius:20px;padding:7px 11px}
+.project-board-summary a{margin-left:auto;color:#416fc2;font-weight:700;text-decoration:none}
+.project-board{display:grid;grid-template-columns:repeat(5,minmax(205px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px;align-items:start}
+.project-board-column{min-height:210px;border:1px solid var(--line);border-radius:12px;background:#eef2f7;padding:11px}
+.project-board-column>header{display:flex;align-items:center;justify-content:space-between;padding:3px 2px 11px}
+.project-board-column>header strong{font-size:11px;color:#44536a}
+.project-board-column>header span{font-size:10px;background:#fff;border-radius:20px;padding:3px 7px;color:#728097}
+.project-board-card{display:grid;gap:9px;padding:12px;margin-bottom:9px;border:1px solid #e8edf4;border-radius:10px;background:#fff;box-shadow:0 5px 15px rgba(30,49,80,.035)}
+.project-card-top{display:flex;justify-content:space-between;gap:8px}
+.project-card-top span{font-size:9px;color:#7b8799;text-transform:capitalize}
+.project-board-card>strong{font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.project-board-card p{font-size:10px;line-height:1.55;color:#768399;margin:0}
+.project-board-card small{font-size:9px;color:#8a96a7;line-height:1.5}
+.project-board-card select{height:31px;padding:0 8px;border:1px solid #e8edf3;border-radius:7px;background:#fafbfd;color:#627087;font-size:10px;text-transform:capitalize}
+.project-board-card select:disabled{opacity:.75}
+.project-card-actions{display:flex;justify-content:flex-end;gap:7px}
+.project-board-empty{font-size:10px;text-align:center;color:#9aa4b2;padding:18px 0}
+@media(max-width:650px){.project-board{grid-template-columns:repeat(5,minmax(220px,78vw))}.project-board-summary{gap:7px}.project-board-summary a{margin-left:0;width:100%}}
