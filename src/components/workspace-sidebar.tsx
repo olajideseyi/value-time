@@ -22,7 +22,9 @@ const groups=[
   {href:"/work",label:"Business & work hub",icon:BriefcaseBusiness},
   {href:"/projects",label:"Projects",icon:FolderKanban},
   {href:"/clients",label:"Clients & contacts",icon:Users},
-  {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake},\n  {href:"/team",label:"Team workspace",icon:UserPlus},\n  {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined}
+  {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake},
+  {href:"/team",label:"Team workspace",icon:UserPlus},
+  {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined}
  ]}
 ];
 export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignOut}:Props){
