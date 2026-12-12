@@ -36,7 +36,7 @@ export function AbuAssignmentImport({userId,onImported}:{userId:string;onImporte
    const payload=records.map(x=>({user_id:userId,course_id:courseMap.get(x.code)||null,title:x.title,description:"Imported from ABU portal. Lecturer: "+x.lecturer+". Type: "+x.type+". Marks: "+x.marks+".",priority:"medium",status:/submitted/i.test(x.status)?"submitted":"not_started",due_at:x.due,available_at:x.available,lecturer_name:x.lecturer,assignment_type:x.type,marks:x.marks,source:"abu_portal",source_fingerprint:[x.code,x.title,x.type,x.due].join("|").toLowerCase(),portal_status:x.status}));
    const result=await supabase.from("assignments").upsert(payload,{onConflict:"user_id,source_fingerprint",ignoreDuplicates:true});
    if(result.error)throw new Error(result.error.message);
-   await onImported();setNote("Checked "+records.length+" rows. "+imported+" records were processed; matching records are skipped automatically.");
+   await onImported();setNote("Checked "+records.length+" rows. "+payload.length+" records were submitted for import; matching records are skipped automatically.");
   }catch(e){setNote(e instanceof Error?e.message:"Import failed.");}
   setBusy(false);
  }
