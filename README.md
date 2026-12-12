@@ -9,6 +9,7 @@ Value Time is a multi-user academic and personal productivity workspace. It brin
 - Timetable week, day, month and detailed-table views, including weekly recurrence, selected weekdays, optional end dates, lecturer and venue details, and course links.
 - Timetable overlap warnings and attendance records for individual class occurrences.
 - Assignment and examination management linked to courses.
+- Smart assignment intake from Excel/CSV files and screenshots, using in-browser OCR with editable review fields before import; duplicate detection prevents repeat records.
 - Private assignment file submissions (PDF, Office documents and images; 20 MB limit) with temporary signed viewing links.
 - Tasks with priorities, due dates, daily/weekly/monthly recurrence, and parent-linked subtasks.
 - Reminders, configurable alarm tones, volume and repeat preferences.
@@ -35,7 +36,7 @@ Project URL: `https://emcspruiboxkixcyokka.supabase.co`
 
 Database migrations are in `supabase/migrations/`. They cover the core academic and productivity tables, private assignment-submission storage, ownership constraints, notes, push subscriptions, recurring task occurrences and task subtasks.
 
-All user-facing public tables have Row Level Security enabled. Policies scope user data to the authenticated account. The assignment-submissions bucket is private; its Storage policies restrict access to the authenticated user's own folder.
+All user-facing public tables have Row Level Security enabled. Policies scope user data to the authenticated account. The assignment-submissions bucket is private; its Storage policies restrict access to the authenticated user's own folder. Screenshot OCR runs in the user's browser and does not upload the source image to a third-party OCR service.
 
 Use the project's publishable key in the browser. Never expose the Supabase service-role or secret key in client code, GitHub source, or any `NEXT_PUBLIC_*` variable.
 
