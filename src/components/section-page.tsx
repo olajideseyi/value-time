@@ -160,7 +160,7 @@ if(section==="timetable"&&v.starts_at&&v.ends_at){const start=new Date(v.starts_
  async function exportCalendar(){
   if(!supabase||!uid)return;setBusy(true);setErr("");setMsg("");
   try{
-   const [scheduleResult,examResult]=await Promise.all([
+   const [scheduleResult,examResult,meetingResult]=await Promise.all([
     supabase.from("schedule_entries").select("*").eq("user_id",uid).eq("is_active",true),
     supabase.from("examinations").select("*").eq("user_id",uid).eq("status","scheduled")
    ]);
