@@ -131,4 +131,4 @@ end;
 $$;
 revoke all on function public.accept_project_invitation(uuid) from public;
 grant execute on function public.accept_project_invitation(uuid) to authenticated;
-grant select,insert,update,delete on public.project_members,public.project_activity to authenticated;
+grant select,insert,update,delete on public.project_members to authenticated;
