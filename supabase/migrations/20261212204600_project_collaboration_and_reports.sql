@@ -38,6 +38,13 @@ create index if not exists project_members_user_idx on public.project_members(us
 create index if not exists project_invitations_email_idx on public.project_invitations(lower(invited_email),status,expires_at);
 create index if not exists project_activity_project_created_idx on public.project_activity(project_id,created_at desc);
 create index if not exists tasks_assigned_to_idx on public.tasks(assigned_to,due_at);
+create index if not exists project_activity_actor_user_idx on public.project_activity(actor_user_id);
+create index if not exists project_invitations_accepted_user_idx on public.project_invitations(accepted_user_id);
+create index if not exists project_invitations_invited_by_idx on public.project_invitations(invited_by);
+create index if not exists project_members_invited_by_idx on public.project_members(invited_by);
+create index if not exists projects_client_id_user_idx on public.projects(client_id,user_id);
+create index if not exists tasks_project_id_user_idx on public.tasks(project_id,user_id);
+create index if not exists meetings_client_id_user_idx on public.meetings(client_id,user_id);
 create index if not exists projects_client_id_user_idx on public.projects(client_id,user_id);
 create index if not exists tasks_project_id_user_idx on public.tasks(project_id,user_id);
 create index if not exists meetings_client_id_user_idx on public.meetings(client_id,user_id);
@@ -64,7 +71,7 @@ create policy "Invitees join accepted projects" on public.project_members for in
  user_id=(select auth.uid()) and exists(
   select 1 from public.project_invitations i where i.project_id=project_members.project_id
   and i.accepted_user_id=(select auth.uid()) and i.status='accepted'
-  and lower(i.invited_email)=lower(coalesce(auth.jwt()->>'email',''))
+  and lower(i.invited_email)=lower(coalesce((select auth.jwt()->>'email'),''))
  )
 );
 drop policy if exists "Project owners manage invitations" on public.project_invitations;
