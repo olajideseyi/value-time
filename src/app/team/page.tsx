@@ -10,7 +10,7 @@ export default function TeamWorkspace(){
  const router=useRouter();
  const [mobileNav,setMobileNav]=useState(false),[uid,setUid]=useState(""),[email,setEmail]=useState(""),[name,setName]=useState("there");
  const [projects,setProjects]=useState<any[]>([]),[members,setMembers]=useState<any[]>([]),[sent,setSent]=useState<any[]>([]),[incoming,setIncoming]=useState<any[]>([]),[activity,setActivity]=useState<any[]>([]);
- const [projectId,setProjectId]=useState(""),[inviteEmail,setInviteEmail]=useState(""),[role,setRole]=useState("member"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [projectId,setProjectId]=useState(""),[inviteEmail,setInviteEmail]=useState(""),[role,setRole]=useState("member"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[shareText,setShareText]=useState("");
  const refresh=useCallback(async()=>{
   if(!supabase)return;
   const {data:{session}}=await supabase.auth.getSession();
@@ -44,7 +44,7 @@ export default function TeamWorkspace(){
   setBusy(true);setError("");setMessage("");
   const {error:saveError}=await supabase.from("project_invitations").insert({project_id:projectId,invited_email:target,role,invited_by:uid});
   if(saveError)setError(saveError.code==="23505"?"A pending invitation already exists for this email on this project.":saveError.message);
-  else{setMessage("Invitation created. The person can accept it after signing in to Value Time with this exact email address.");setInviteEmail("");await refresh();}
+  else{const projectLabel=projects.find(p=>p.id===projectId)?.name||"a Value Time project";const note="You have been invited to collaborate on "+projectLabel+" in Value Time. Sign in or create an account using "+target+", then open "+window.location.origin+"/team to review and accept the invitation. The invitation expires in 7 days.";setShareText(note);try{await navigator.clipboard.writeText(note);setMessage("Invitation created. A message you can share with the collaborator has been copied.");}catch{setMessage("Invitation created. Copy the invitation message below and share it with the collaborator.");}setInviteEmail("");await refresh();}
   setBusy(false);
  }
  async function accept(id:string){
@@ -69,7 +69,7 @@ export default function TeamWorkspace(){
  if(!uid)return <main className="loading-screen">Preparing your team workspace…</main>;
  return <main className="app-shell section-app-shell"><WorkspaceSidebar displayName={name} mobileOpen={mobileNav} onClose={()=>setMobileNav(false)}/><section className="main-area"><header className="section-topbar"><button className="mobile-menu icon-button" onClick={()=>setMobileNav(true)} aria-label="Open navigation"><Menu size={20}/></button><Link href="/work" className="back-link">Work hub</Link><span className="section-brand">VALUETIME · COLLABORATION</span></header><div className="section-content">
  <div className="section-heading"><div><span className="eyebrow muted">SHARED WORK</span><h1>Team workspace</h1><p>Invite collaborators to projects, manage access and follow shared work.</p></div></div>
- {message&&<div className="section-message">{message}</div>}{error&&<div className="section-error">{error}</div>}
+ {message&&<div className="section-message">{message}</div>}{error&&<div className="section-error">{error}</div>}{shareText&&<div className="team-share-note"><p>{shareText}</p><button className="secondary-button" onClick={async()=>{await navigator.clipboard.writeText(shareText);setMessage("Invitation message copied.");}}>Copy invitation message</button></div>}
  <div className="team-stat-grid"><div><span>MY PROJECTS</span><strong>{ownedProjects.length}</strong></div><div><span>JOINED PROJECTS</span><strong>{joinedProjects.length}</strong></div><div><span>TEAM MEMBERS</span><strong>{members.length}</strong></div><div><span>PENDING INVITES</span><strong>{sent.length}</strong></div></div>
  <section className="section-panel team-panel"><div className="team-panel-heading"><div><span className="eyebrow muted">PROJECT ACCESS</span><h2>Invite a collaborator</h2><p>Invite someone by the email address they use to sign in to Value Time.</p></div><UserPlus size={22}/></div>
  <form className="team-invite-form" onSubmit={invite}><label>Project<select required value={projectId} onChange={e=>setProjectId(e.target.value)}><option value="">Choose a project</option>{ownedProjects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>Collaborator email<input required type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="name@example.com"/></label><label>Access level<select value={role} onChange={e=>setRole(e.target.value)}><option value="member">Member · update assigned tasks</option><option value="viewer">Viewer · view project and tasks</option></select></label><button className="primary-button" disabled={busy||!ownedProjects.length}><UserPlus size={16}/>{busy?"Working…":"Create invitation"}</button></form>
