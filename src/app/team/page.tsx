@@ -43,7 +43,7 @@ export default function TeamWorkspace(){
   if(target===email){setError("You cannot invite your own account.");return;}
   setBusy(true);setError("");setMessage("");
   const {error:saveError}=await supabase.from("project_invitations").insert({project_id:projectId,invited_email:target,role,invited_by:uid});
-  if(saveError)setError(saveError.code==="23505"?"A pending invitation already exists for this email on this project.":saveError.message);
+  if(saveError)setError(saveError.code==="23505"?"A pending invitation or existing membership already exists for this email on this project.":saveError.message);
   else{const projectLabel=projects.find(p=>p.id===projectId)?.name||"a Value Time project";const note="You have been invited to collaborate on "+projectLabel+" in Value Time. Sign in or create an account using "+target+", then open "+window.location.origin+"/team to review and accept the invitation. The invitation expires in 7 days.";setShareText(note);try{await navigator.clipboard.writeText(note);setMessage("Invitation created. A message you can share with the collaborator has been copied.");}catch{setMessage("Invitation created. Copy the invitation message below and share it with the collaborator.");}setInviteEmail("");await refresh();}
   setBusy(false);
  }
