@@ -9,6 +9,7 @@ import {
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 import { NotificationCenter } from "@/components/notification-center";
+import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 
 type Task = { id: string; title: string; status: string; priority: string; due_at: string | null };
 type Schedule = { id: string; title: string; starts_at: string; ends_at: string; location: string | null; activity_type: string; recurrence_type?: string; recurrence_days?: number[]; recurrence_until?: string | null; lecturer_name?: string | null };
@@ -132,37 +133,7 @@ export default function Home() {
   </main>;
 
   return <main className="app-shell">
-    <aside className={mobileNav?"sidebar open":"sidebar"}>
-      <div className="brand sidebar-brand"><div className="brand-icon"><Clock3 size={21}/></div><span>value<span className="brand-light">time</span></span><button className="mobile-close" onClick={()=>setMobileNav(false)}><X size={18}/></button></div>
-      <div className="workspace-label">WORKSPACE</div>
-      <nav className="side-nav" aria-label="Main navigation">
-        <a className="nav-link active" href="/"><LayoutDashboard size={18}/> Overview</a>
-        <div className="nav-group">
-          <span className="nav-group-label">STUDY & SCHEDULE</span>
-          <a className="nav-link" href="/timetable"><CalendarDays size={18}/> Timetable</a>
-          <a className="nav-link" href="/courses"><BookOpen size={18}/> Courses</a>
-          <a className="nav-link" href="/exams"><CalendarDays size={18}/> Exams & assessments</a>
-          <a className="nav-link" href="/assignments"><ClipboardList size={18}/> Assignments</a>
-        </div>
-        <div className="nav-group">
-          <span className="nav-group-label">TASKS & PRODUCTIVITY</span>
-          <a className="nav-link" href="/tasks"><CheckCircle2 size={18}/> My tasks</a>
-          <a className="nav-link" href="/subtasks"><ClipboardList size={18}/> Subtasks</a>
-          <a className="nav-link" href="/reminders"><AlarmClock size={18}/> Alarms & reminders</a>
-          <a className="nav-link" href="/focus"><Target size={18}/> Focus & insights</a>
-          <a className="nav-link" href="/planner"><CalendarDays size={18}/> Daily planner</a>
-        </div>
-        <div className="nav-group">
-          <span className="nav-group-label">YOUR RESOURCES</span>
-          <a className="nav-link" href="/notes"><FileText size={18}/> Notes & resources</a>
-        </div>
-      </nav>
-      <div className="sidebar-spacer"/>
-      <div className="sidebar-tip"><div className="tip-icon"><Target size={18}/></div><strong>Make today count.</strong><p>Small steps, done consistently, make a remarkable difference.</p></div>
-      <a className="nav-link settings-link" href="/settings"><Settings2 size={18}/> Settings</a>
-      <div className="sidebar-user"><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{displayName}</strong><span>Personal workspace</span></div><button className="icon-button" onClick={signOut} aria-label="Sign out"><LogOut size={17}/></button></div>
-    </aside>
-    {mobileNav && <button className="nav-backdrop" aria-label="Close navigation" onClick={()=>setMobileNav(false)}/>}
+    <WorkspaceSidebar displayName={displayName} mobileOpen={mobileNav} onClose={()=>setMobileNav(false)} onSignOut={signOut}/>
     <section className="main-area">
       <header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMobileNav(true)}><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <strong>Overview</strong></div><div className="topbar-actions"><span className="today-chip"><CalendarDays size={15}/>{todayText}</span><a className="notification-button" href="#notifications" aria-label="Open notification centre"><Bell size={18}/><i/></a><div className="top-avatar">{displayName.slice(0,1).toUpperCase()}</div></div></header>
       <div className="content-wrap">
