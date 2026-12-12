@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
-import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban} from "lucide-react";
+import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus} from "lucide-react";
 
 type Props={displayName?:string;mobileOpen:boolean;onClose:()=>void;onSignOut?:()=>void};
 const groups=[
@@ -22,7 +22,7 @@ const groups=[
   {href:"/work",label:"Business & work hub",icon:BriefcaseBusiness},
   {href:"/projects",label:"Projects",icon:FolderKanban},
   {href:"/clients",label:"Clients & contacts",icon:Users},
-  {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake}
+  {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake},\n  {href:"/team",label:"Team workspace",icon:UserPlus},\n  {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined}
  ]}
 ];
 export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignOut}:Props){
