@@ -107,6 +107,16 @@ create policy tasks_update_own on public.tasks for update to authenticated using
  user_id=(select auth.uid()) and (project_id is null or private.is_project_owner(project_id))
  and (assigned_to is null or exists(select 1 from public.project_members pm where pm.project_id=tasks.project_id and pm.user_id=tasks.assigned_to))
 );
+drop policy if exists "Project members create their assigned tasks" on public.tasks;
+create policy "Project members create their assigned tasks" on public.tasks for insert to authenticated with check (
+ user_id=(select auth.uid()) and project_id is not null and private.is_project_member(project_id) and assigned_to=(select auth.uid())
+);
+drop policy if exists "Project owners view team-created tasks" on public.tasks;
+create policy "Project owners view team-created tasks" on public.tasks for select to authenticated using (project_id is not null and private.is_project_owner(project_id));
+drop policy if exists "Project owners update team tasks" on public.tasks;
+create policy "Project owners update team tasks" on public.tasks for update to authenticated using (project_id is not null and private.is_project_owner(project_id)) with check (project_id is not null and private.is_project_owner(project_id));
+drop policy if exists "Project owners delete team tasks" on public.tasks;
+create policy "Project owners delete team tasks" on public.tasks for delete to authenticated using (project_id is not null and private.is_project_owner(project_id));
 drop policy if exists "Project members view activity" on public.project_activity;
 create policy "Project members view activity" on public.project_activity for select to authenticated using (private.is_project_owner(project_id) or private.is_project_member(project_id));
 drop policy if exists "Project members add activity" on public.project_activity;
