@@ -288,7 +288,7 @@ async function processAbuPortalChecks(env:Env){
   const key="abu-portal-check:"+day+":"+hm;const check=new URL(base+"/rest/v1/reminders");check.searchParams.set("select","id");check.searchParams.set("user_id","eq."+p.user_id);check.searchParams.set("source_key","eq."+key+":in_app");check.searchParams.set("limit","1");const cr=await fetch(check,{headers});if(!cr.ok||(await cr.json() as unknown[]).length)continue;
   const rows:any[]=[{user_id:p.user_id,title:"Check your ABU portal",message:"Please check for new assignments, deadline changes, announcements and anything requiring your attention.",channel:"in_app",due_at:now.toISOString(),status:"pending",source_key:key+":in_app"}];
   if(p.push_enabled)rows.push({...rows[0],channel:"push",source_key:key+":push"});
-  const saved=await fetch(base+"/rest/v1/reminders",{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(rows)});if(!saved.ok)console.error("ABU portal reminder insert failed",await saved.text());
+  const saved=await fetch(base+"/rest/v1/reminders?on_conflict=user_id,source_key",{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(rows)});if(!saved.ok)console.error("ABU portal reminder insert failed",await saved.text());
  }
 }
 
