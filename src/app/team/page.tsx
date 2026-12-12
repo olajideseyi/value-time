@@ -65,7 +65,7 @@ export default function TeamWorkspace(){
  }
  const projectName=(id:string)=>projects.find(p=>p.id===id)?.name||"Project";
  const ownedProjects=projects.filter(p=>p.user_id===uid);
- const joinedProjects=projects.filter(p=>p.user_id!==uid);
+ const joinedProjects=projects.filter(p=>p.user_id!==uid&&members.some(member=>member.project_id===p.id&&member.user_id===uid));
  if(!uid)return <main className="loading-screen">Preparing your team workspace…</main>;
  return <main className="app-shell section-app-shell"><WorkspaceSidebar displayName={name} mobileOpen={mobileNav} onClose={()=>setMobileNav(false)}/><section className="main-area"><header className="section-topbar"><button className="mobile-menu icon-button" onClick={()=>setMobileNav(true)} aria-label="Open navigation"><Menu size={20}/></button><Link href="/work" className="back-link">Work hub</Link><span className="section-brand">VALUETIME · COLLABORATION</span></header><div className="section-content">
  <div className="section-heading"><div><span className="eyebrow muted">SHARED WORK</span><h1>Team workspace</h1><p>Invite collaborators to projects, manage access and follow shared work.</p></div></div>
