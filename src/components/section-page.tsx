@@ -162,9 +162,10 @@ if(section==="timetable"&&v.starts_at&&v.ends_at){const start=new Date(v.starts_
   try{
    const [scheduleResult,examResult,meetingResult]=await Promise.all([
     supabase.from("schedule_entries").select("*").eq("user_id",uid).eq("is_active",true),
-    supabase.from("examinations").select("*").eq("user_id",uid).eq("status","scheduled")
+    supabase.from("examinations").select("*").eq("user_id",uid).eq("status","scheduled"),
+    supabase.from("meetings").select("*").eq("user_id",uid).eq("status","scheduled")
    ]);
-   if(scheduleResult.error||examResult.error)throw new Error(scheduleResult.error?.message||examResult.error?.message||"Calendar export failed.");
+   if(scheduleResult.error||examResult.error||meetingResult.error)throw new Error(scheduleResult.error?.message||examResult.error?.message||meetingResult.error?.message||"Calendar export failed.");
    const now=new Date(),horizon=new Date(now.getTime()+90*86400000),events:{uid:string;title:string;start:Date;end:Date;description:string;location:string}[]=[];
    for(const item of scheduleResult.data||[]){
     const tz=item.timezone||prefs.timezone||"Africa/Lagos",original=new Date(item.starts_at),originalEnd=new Date(item.ends_at),duration=originalEnd.getTime()-original.getTime();
@@ -179,11 +180,12 @@ if(section==="timetable"&&v.starts_at&&v.ends_at){const start=new Date(v.starts_
     }else if(original>=now&&original<=horizon)events.push({uid:item.id+"@valuetime",title:item.title,start:original,end:originalEnd,description:item.description||"",location:item.location||""});
    }
    for(const exam of examResult.data||[]){const start=new Date(exam.starts_at);if(start>=now&&start<=horizon)events.push({uid:exam.id+"@valuetime",title:exam.title,start,end:exam.ends_at?new Date(exam.ends_at):new Date(start.getTime()+60*60000),description:exam.description||exam.exam_type||"Assessment",location:exam.location||""});}
+   for(const meeting of meetingResult.data||[]){const start=new Date(meeting.starts_at);if(start>=now&&start<=horizon)events.push({uid:meeting.id+"@valuetime",title:meeting.title,start,end:meeting.ends_at?new Date(meeting.ends_at):new Date(start.getTime()+60*60000),description:meeting.agenda||"Meeting",location:meeting.location||meeting.meeting_url||""});}
    const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Value Time//Academic Planner//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
    for(const event of events){lines.push("BEGIN:VEVENT","UID:"+event.uid,"DTSTAMP:"+icsDate(now),"DTSTART:"+icsDate(event.start),"DTEND:"+icsDate(event.end),"SUMMARY:"+icsEscape(event.title),"DESCRIPTION:"+icsEscape(event.description),"LOCATION:"+icsEscape(event.location),"END:VEVENT");}
    lines.push("END:VCALENDAR");
    const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download="value-time-calendar-"+new Date().toISOString().slice(0,10)+".ics";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
-   setMsg("Calendar exported with "+events.length+" upcoming timetable and examination events (next 90 days). Import the .ics file into Google Calendar, Outlook or Apple Calendar.");
+   setMsg("Calendar exported with "+events.length+" upcoming timetable, assessment and meeting events (next 90 days). Import the .ics file into Google Calendar, Outlook or Apple Calendar.");
   }catch(error){setErr(error instanceof Error?error.message:"Could not export your calendar.");}
   setBusy(false);
  }
