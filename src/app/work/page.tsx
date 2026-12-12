@@ -10,8 +10,8 @@ export default function WorkHub(){
  useEffect(()=>{let live=true;(async()=>{const {data:{session}}=await supabase!.auth.getSession();if(!session){router.replace("/");return;}const {data}=await supabase!.from("profiles").select("display_name").eq("id",session.user.id).maybeSingle();if(live){setName(data?.display_name||session.user.email?.split("@")[0]||"there");setReady(true);}})();return()=>{live=false}},[router]);
  if(!ready)return <main className="loading-screen">Preparing your workspace…</main>;
  const cards=[
-  {title:"Business owners",desc:"Plan daily operations, schedule client meetings, track follow-ups, organise priorities and keep important deadlines visible.",icon:BriefcaseBusiness,links:[["Work schedule","/timetable"],["Tasks & follow-ups","/tasks"],["Reminders","/reminders"]]},
-  {title:"Employees & professionals",desc:"Organise workdays, meetings, deliverables, personal development and recurring responsibilities in one place.",icon:UserRound,links:[["Calendar & meetings","/timetable"],["My tasks","/tasks"],["Focus & insights","/focus"]]},
+  {title:"Business owners",desc:"Plan daily operations, schedule client meetings, track follow-ups, organise priorities and keep important deadlines visible.",icon:BriefcaseBusiness,links:[["Projects","/projects"],["Clients","/clients"],["Meetings","/meetings"],["Tasks","/tasks"]]},
+  {title:"Employees & professionals",desc:"Organise workdays, meetings, deliverables, personal development and recurring responsibilities in one place.",icon:UserRound,links:[["Projects","/projects"],["Meetings","/meetings"],["My tasks","/tasks"],["Focus & insights","/focus"]]},
   {title:"Students & learners",desc:"Manage classes, courses, assignments, examinations, study sessions and learning resources.",icon:GraduationCap,links:[["Courses","/courses"],["Assignments","/assignments"],["Exams & assessments","/exams"]]},
   {title:"Personal productivity",desc:"Bring personal plans, routines, reminders, notes and focused work sessions together.",icon:Target,links:[["Daily planner","/planner"],["Tasks & to-dos","/tasks"],["Notes & resources","/notes"]]}
  ];
