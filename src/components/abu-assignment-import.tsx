@@ -24,15 +24,18 @@ export function AbuAssignmentImport({userId,onImported}:{userId:string;onImporte
   if(!supabase)return;setBusy(true);setNote("");
   try{
    const headers=raw[0].map(norm);const records=raw.slice(1).map(row=>{const x:any={};headers.forEach((h,i)=>x[h]=row[i]);const get=(...keys:string[])=>{for(const k of keys)if(x[k]!==undefined&&x[k]!==null&&String(x[k]).trim())return x[k];return "";};return {title:String(get("assignment_title","title","assignment")),code:String(get("course_code","coursecode","code")).toUpperCase(),course:String(get("course_name","course")),lecturer:String(get("lecturer","lecturer_name","instructor")),type:String(get("assignment_type","type")||"Individual"),available:date(get("available_date","available_at","start_date")),due:date(get("deadline","due_date","due_at","end_date")),marks:Number(get("marks","mark")||0),status:String(get("status")||"Available")};}).filter(x=>x.title&&x.code&&x.due);
-   let imported=0;
+   const courseMap=new Map<string,string>();
    for(const x of records){
-    let course=await supabase.from("courses").select("id").eq("user_id",userId).eq("code",x.code).maybeSingle();
-    if(!course.data?.id){course=await supabase.from("courses").insert({user_id:userId,code:x.code,name:x.course||x.code,instructor:x.lecturer||null}).select("id").single() as any;}
-    if(course.error||!course.data?.id)throw new Error(course.error?.message||"Course setup failed for "+x.code);
-    const fingerprint=[x.code,x.title,x.type,x.due].join("|").toLowerCase();
-    const result=await supabase.from("assignments").upsert({user_id:userId,course_id:course.data.id,title:x.title,description:"Imported from ABU portal. Lecturer: "+x.lecturer+". Type: "+x.type+". Marks: "+x.marks+".",priority:"medium",status:/submitted/i.test(x.status)?"submitted":"not_started",due_at:x.due,available_at:x.available,lecturer_name:x.lecturer,assignment_type:x.type,marks:x.marks,source:"abu_portal",source_fingerprint:fingerprint,portal_status:x.status},{onConflict:"user_id,source_fingerprint",ignoreDuplicates:true});
-    if(result.error)throw new Error(result.error.message);imported++;
+    if(courseMap.has(x.code))continue;
+    const course=await supabase.from("courses").select("id").eq("user_id",userId).eq("code",x.code).maybeSingle();
+    if(course.data?.id){courseMap.set(x.code,course.data.id);continue;}
+    const created=await supabase.from("courses").insert({user_id:userId,code:x.code,name:x.course||x.code,instructor:x.lecturer||null}).select("id").single();
+    if(created.error||!created.data?.id)throw new Error(created.error?.message||"Course setup failed for "+x.code);
+    courseMap.set(x.code,created.data.id);
    }
+   const payload=records.map(x=>({user_id:userId,course_id:courseMap.get(x.code)||null,title:x.title,description:"Imported from ABU portal. Lecturer: "+x.lecturer+". Type: "+x.type+". Marks: "+x.marks+".",priority:"medium",status:/submitted/i.test(x.status)?"submitted":"not_started",due_at:x.due,available_at:x.available,lecturer_name:x.lecturer,assignment_type:x.type,marks:x.marks,source:"abu_portal",source_fingerprint:[x.code,x.title,x.type,x.due].join("|").toLowerCase(),portal_status:x.status}));
+   const result=await supabase.from("assignments").upsert(payload,{onConflict:"user_id,source_fingerprint",ignoreDuplicates:true});
+   if(result.error)throw new Error(result.error.message);
    await onImported();setNote("Checked "+records.length+" rows. "+imported+" records were processed; matching records are skipped automatically.");
   }catch(e){setNote(e instanceof Error?e.message:"Import failed.");}
   setBusy(false);
