@@ -1,0 +1,19 @@
+"use client";
+import {useEffect,useState} from "react";
+import Link from "next/link";
+import {useRouter} from "next/navigation";
+import {Menu,CalendarDays,CheckCircle2,AlarmClock,FileText,BriefcaseBusiness,GraduationCap,UserRound,Target,ArrowRight} from "lucide-react";
+import {supabase} from "@/lib/supabase";
+import {WorkspaceSidebar} from "@/components/workspace-sidebar";
+export default function WorkHub(){
+ const router=useRouter();const [mobileNav,setMobileNav]=useState(false);const [name,setName]=useState("there");const [ready,setReady]=useState(false);
+ useEffect(()=>{let live=true;(async()=>{const {data:{session}}=await supabase!.auth.getSession();if(!session){router.replace("/");return;}const {data}=await supabase!.from("profiles").select("display_name").eq("id",session.user.id).maybeSingle();if(live){setName(data?.display_name||session.user.email?.split("@")[0]||"there");setReady(true);}})();return()=>{live=false}},[router]);
+ if(!ready)return <main className="loading-screen">Preparing your workspace…</main>;
+ const cards=[
+  {title:"Business owners",desc:"Plan daily operations, schedule client meetings, track follow-ups, organise priorities and keep important deadlines visible.",icon:BriefcaseBusiness,links:[["Work schedule","/timetable"],["Tasks & follow-ups","/tasks"],["Reminders","/reminders"]]},
+  {title:"Employees & professionals",desc:"Organise workdays, meetings, deliverables, personal development and recurring responsibilities in one place.",icon:UserRound,links:[["Calendar & meetings","/timetable"],["My tasks","/tasks"],["Focus & insights","/focus"]]},
+  {title:"Students & learners",desc:"Manage classes, courses, assignments, examinations, study sessions and learning resources.",icon:GraduationCap,links:[["Courses","/courses"],["Assignments","/assignments"],["Exams & assessments","/exams"]]},
+  {title:"Personal productivity",desc:"Bring personal plans, routines, reminders, notes and focused work sessions together.",icon:Target,links:[["Daily planner","/planner"],["Tasks & to-dos","/tasks"],["Notes & resources","/notes"]]}
+ ];
+ return <main className="app-shell section-app-shell"><WorkspaceSidebar displayName={name} mobileOpen={mobileNav} onClose={()=>setMobileNav(false)}/><section className="main-area"><header className="section-topbar"><button className="mobile-menu icon-button" onClick={()=>setMobileNav(true)} aria-label="Open navigation"><Menu size={20}/></button><Link href="/" className="back-link">Overview</Link><span className="section-brand">VALUETIME · WORKSPACES</span></header><div className="section-content"><div className="section-heading"><div><span className="eyebrow muted">ONE PLATFORM · MANY WAYS TO WORK</span><h1>Choose how you use Value Time</h1><p>Value Time is built for more than study planning. Start with the workspace that matches what you want to organise.</p></div></div><section className="work-hub-intro"><span className="eyebrow">A MORE FLEXIBLE WORKSPACE</span><h2>Your time. Your priorities. Your way.</h2><p>Use the same connected calendar, tasks, reminders, notes and focus tools across study, business, professional work and everyday life. You can use more than one workspace category—there is no need to limit your account to a single role.</p></section><div className="work-hub-grid">{cards.map(card=><article className="work-hub-card" key={card.title}><div className="work-hub-icon"><card.icon size={19}/></div><strong>{card.title}</strong><span>{card.desc}</span><div style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:5}}>{card.links.map(([label,href])=><Link key={href+label} href={href} style={{fontSize:10,color:"#416fc2",fontWeight:700,textDecoration:"none"}}>{label} <ArrowRight size={11} style={{verticalAlign:"middle"}}/></Link>)}</div></article>)}</div><div className="section-footer">VALUE TIME · Make every moment count.</div></div></section></main>;
+}
