@@ -8,14 +8,7 @@ import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,Clipboar
 
 type Props={displayName?:string;mobileOpen:boolean;onClose:()=>void;onSignOut?:()=>void};
 const groups=[
- {label:"PLAN & ORGANISE",items:[
-  {href:"/timetable",label:"Calendar & schedule",icon:CalendarDays},
-  {href:"/tasks",label:"Tasks & to-dos",icon:CheckCircle2},
-  {href:"/focus",label:"Focus & insights",icon:Target},
-  {href:"/planner",label:"Daily planner",icon:CalendarDays},
-  {href:"/reminders",label:"Alarms & reminders",icon:AlarmClock}
- ]},
- {label:"WORK & BUSINESS",items:[
+  {label:"WORK & BUSINESS",items:[
   {href:"/work",label:"Business & work hub",icon:BriefcaseBusiness},
   {href:"/projects",label:"Projects",icon:FolderKanban},
   {href:"/clients",label:"Clients & contacts",icon:Users},
@@ -23,11 +16,19 @@ const groups=[
   {href:"/team",label:"Team workspace",icon:UserPlus},
   {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined},
   {href:"/workload",label:"Workload planning",icon:Clock3}
- ]} {label:"STUDY & LEARNING",items:[
+ ]},
+ {label:"PLAN & ORGANISE",items:[
+  {href:"/timetable",label:"Calendar & schedule",icon:CalendarDays},
+  {href:"/tasks",label:"Tasks & to-dos",icon:CheckCircle2},
+  {href:"/focus",label:"Focus & insights",icon:Target},
+  {href:"/planner",label:"Daily planner",icon:CalendarDays},
+  {href:"/reminders",label:"Alarms & reminders",icon:AlarmClock}
+ ]},,
+ {label:"STUDY & LEARNING",items:[
   {href:"/courses",label:"Courses & learning",icon:BookOpen},
   {href:"/assignments",label:"Assignments",icon:ClipboardList},
   {href:"/exams",label:"Exams & assessments",icon:CalendarDays},
-  {href:"/notes",label:"Notes & resources",icon:FileText}
+  {href:"/notes",label:"Notes & resources",icon:FileText},
  ]},
 
 ];
