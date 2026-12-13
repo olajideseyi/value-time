@@ -32,5 +32,12 @@ jobs:
           deno-version: v2.x
       - name: Check Google Calendar Edge Function
         run: deno check supabase/functions/google-calendar/index.ts
+      - name: Check Super Admin Edge Functions
+        run: |
+          deno check supabase/functions/admin-analytics/index.ts
+          deno check supabase/functions/admin-user-management/index.ts
+          deno check supabase/functions/admin-user-export/index.ts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Build production application
         run: npm run build
