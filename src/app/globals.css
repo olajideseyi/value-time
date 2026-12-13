@@ -379,3 +379,9 @@
 @keyframes admin-spin{to{transform:rotate(360deg)}}
 @media(max-width:1000px){.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-analytics-grid{grid-template-columns:1fr}}
 @media(max-width:650px){.admin-heading{align-items:flex-start;flex-direction:column}.admin-heading h1{font-size:26px}.admin-heading .secondary-button{align-self:stretch;justify-content:center}.admin-stat-grid{gap:8px}.admin-stat-card{padding:13px}.admin-stat-card>strong{font-size:24px}.admin-chart-panel,.admin-features-panel,.admin-members-panel,.admin-activity-panel{padding:14px}.admin-panel-heading{flex-direction:column}.admin-members-heading{align-items:stretch}.admin-search{width:100%}.admin-bars{gap:2px}.admin-bar-column small{font-size:7px}.admin-activity-row time{font-size:8px}}
+
+
+.admin-account-action{display:inline-flex;align-items:center;gap:5px;border:1px solid #e8edf4;background:#fff;border-radius:6px;padding:6px 8px;font-size:9px;font-weight:700;white-space:nowrap}
+.admin-account-action.suspend{color:#a45a52;border-color:#f0deda;background:#fff9f8}
+.admin-account-action.restore{color:#317a5c;border-color:#dceee4;background:#f7fcf9}
+.admin-account-action:disabled{opacity:.5;cursor:wait}
