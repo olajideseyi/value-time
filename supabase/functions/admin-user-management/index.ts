@@ -35,7 +35,7 @@ Deno.serve(async (req: Request) => {
    console.error("admin audit insert failed",auditError);
    return reply({error:"Account status changed, but the audit record could not be saved. Contact platform support."},500);
   }
-  return reply({success:true,user:{id:changed.user.id,email:changed.user.email,status:action==="suspend"?"suspended":"active"}});
+  return reply({success:true,user:{id:changed.user.id,status:action==="suspend"?"suspended":"active"}});
  } catch(error) {
   console.error("admin-user-management failed",error);
   return reply({error:"Unable to update this member account"},500);
