@@ -46,12 +46,12 @@ Deno.serve(async (req: Request) => {
     const routeCounts = new Map<string, number>(), dailyCounts = new Map<string, Set<string>>();
     for (const event of events || []) {
       routeCounts.set(event.route, (routeCounts.get(event.route) || 0) + 1);
-      const date = new Date(event.created_at).toISOString().slice(0, 10);
+      const date = localDay(event.created_at);
       if (!dailyCounts.has(date)) dailyCounts.set(date, new Set());
       dailyCounts.get(date)!.add(event.user_id);
     }
     const dailyActive = Array.from({ length: 30 }, (_, index) => {
-      const date = new Date(Date.now() - (29 - index) * day).toISOString().slice(0, 10);
+      const date = localDay(new Date(Date.now() - (29 - index) * day));
       return { date, active_users: dailyCounts.get(date)?.size || 0 };
     });
     const topFeatures = Array.from(routeCounts.entries()).map(([route, views]) => ({ route, views })).sort((a, b) => b.views - a.views).slice(0, 10);
