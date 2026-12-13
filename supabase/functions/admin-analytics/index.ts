@@ -45,9 +45,9 @@ Deno.serve(async (req: Request) => {
     const activeToday = new Set((events || []).filter((e) => localDay(e.created_at) === todayLocal).map((e) => e.user_id)).size;
     const activeWeek = new Set((events || []).filter((e) => now - new Date(e.created_at).getTime() < 7 * day).map((e) => e.user_id)).size;
     const activeMonth = new Set((events || []).map((e) => e.user_id)).size;
-    const routeCounts = new Map<string, number>(), dailyCounts = new Map<string, Set<string>>();
+    const routeCounts = new Map<string, number>(), actionCounts = new Map<string, number>(), dailyCounts = new Map<string, Set<string>>();
     for (const event of events || []) {
-      routeCounts.set(event.route, (routeCounts.get(event.route) || 0) + 1);
+      if (event.event_name === "page_view") routeCounts.set(event.route, (routeCounts.get(event.route) || 0) + 1);\n      if (event.event_name === "feature_action") actionCounts.set(event.route, (actionCounts.get(event.route) || 0) + 1);
       const date = localDay(event.created_at);
       if (!dailyCounts.has(date)) dailyCounts.set(date, new Set());
       dailyCounts.get(date)!.add(event.user_id);
@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
       const date = localDay(new Date(Date.now() - (29 - index) * day));
       return { date, active_users: dailyCounts.get(date)?.size || 0 };
     });
-    const topFeatures = Array.from(routeCounts.entries()).map(([route, views]) => ({ route, views })).sort((a, b) => b.views - a.views).slice(0, 10);
+    const topFeatures = Array.from(new Set([...routeCounts.keys(), ...actionCounts.keys()])).map((route) => ({ route, views: routeCounts.get(route) || 0, actions: actionCounts.get(route) || 0 })).sort((a, b) => b.views + b.actions - (a.views + a.actions)).slice(0, 10);
     const lastSeen = new Map<string, string>();
     for (const event of events || []) if (!lastSeen.has(event.user_id)) lastSeen.set(event.user_id, event.created_at);
     const userRows = users.map((u) => ({
