@@ -11,7 +11,7 @@ Value Time is a multi-user academic and personal productivity workspace. It brin
 - Assignment and examination management linked to courses.
 - Smart assignment intake from Excel/CSV files and screenshots, using in-browser OCR with editable review fields before import; duplicate detection prevents repeat records.
 - Private assignment file submissions (PDF, Office documents and images; 20 MB limit) with temporary signed viewing links.
-- Tasks with priorities, due dates, daily/weekly/monthly recurrence, and parent-linked subtasks.
+- Tasks with priorities, due dates, daily/weekly/monthly recurrence, parent-linked subtasks, project-member assignment and assignment notifications (in-app, with email/push when enabled and configured).
 - Reminders, configurable alarm tones, volume and repeat preferences.
 - Focus sessions, productivity habits and habit entries.
 - Notes and learning resources linked to courses.
@@ -74,7 +74,7 @@ Optional later:
 
 - `TELEGRAM_BOT_TOKEN` (Telegram is deferred)
 
-Web Push requires the browser to grant notification permission and save a subscription in Settings. The Worker encrypts push payloads and removes expired subscriptions. Email delivery requires a verified Resend sender. The reminder Worker also exposes an authenticated `/invite-email` endpoint. It verifies the caller's Supabase session and project ownership before sending a project invitation through Resend. The app origin is allow-listed in the Worker source; update that list if you change the app's public domain. The main application Worker does not deploy this scheduled Worker automatically.
+Web Push requires the browser to grant notification permission and save a subscription in Settings. The Worker encrypts push payloads and removes expired subscriptions. Email delivery requires a verified Resend sender. The reminder Worker also exposes authenticated `/invite-email` and `/task-assigned` endpoints. Task assignment notifications are queued for in-app delivery and, when enabled and configured, email and Web Push. The Worker verifies the caller, project ownership, task and eligible project membership before queuing them. It verifies the caller's Supabase session and project ownership before sending a project invitation through Resend. The app origin is allow-listed in the Worker source; update that list if you change the app's public domain. The main application Worker does not deploy this scheduled Worker automatically.
 
 ## Export and sync limitations
 
