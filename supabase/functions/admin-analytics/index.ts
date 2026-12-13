@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
     const registeredToday = users.filter((u) => localDay(u.created_at) === todayLocal).length;
     const registeredWeek = users.filter((u) => now - new Date(u.created_at).getTime() < 7 * day).length;
     const registeredMonth = users.filter((u) => now - new Date(u.created_at).getTime() < 30 * day).length;
-    const activeToday = new Set((events || []).filter((e) => now - new Date(e.created_at).getTime() < day).map((e) => e.user_id)).size;
+    const activeToday = new Set((events || []).filter((e) => localDay(e.created_at) === todayLocal).map((e) => e.user_id)).size;
     const activeWeek = new Set((events || []).filter((e) => now - new Date(e.created_at).getTime() < 7 * day).map((e) => e.user_id)).size;
     const activeMonth = new Set((events || []).map((e) => e.user_id)).size;
     const routeCounts = new Map<string, number>(), dailyCounts = new Map<string, Set<string>>();
