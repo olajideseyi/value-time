@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import {usePathname} from "next/navigation";
+import {useEffect,useState} from "react";
+import {supabase} from "@/lib/supabase";
 import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus} from "lucide-react";
 
 type Props={displayName?:string;mobileOpen:boolean;onClose:()=>void;onSignOut?:()=>void};
@@ -29,7 +31,7 @@ const groups=[
  ]}
 ];
 export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignOut}:Props){
- const pathname=usePathname();
+ const pathname=usePathname();\n const [workspacePreferences,setWorkspacePreferences]=useState<string[]>([]);\n useEffect(()=>{let live=true;supabase?.auth.getUser().then(({data})=>{if(!live)return;const value=data.user?.user_metadata?.workspace_preferences;setWorkspacePreferences(Array.isArray(value)?value:[]);});return()=>{live=false}},[]);\n const showStudy=workspacePreferences.includes("study");\n const showWork=workspacePreferences.includes("business")||workspacePreferences.includes("professional");\n const workspaceLabel=workspacePreferences.includes("business")?"Business workspace":workspacePreferences.includes("professional")?"Professional workspace":workspacePreferences.includes("study")?"Study workspace":"Personal workspace";
  const active=(href:string)=>href==="/" ? pathname==="/" : pathname===href || pathname.startsWith(href+"/");
  return <>
   <aside className={mobileOpen?"sidebar open":"sidebar"} aria-label="Workspace navigation">
@@ -37,11 +39,11 @@ export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignO
    <div className="workspace-label">YOUR WORKSPACE</div>
    <nav className="side-nav" aria-label="Main navigation">
     <Link className={"nav-link"+(active("/")?" active":"")} href="/" onClick={onClose}><LayoutDashboard size={18}/> Overview</Link>
-    {groups.map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
+    {groups.filter(group=>group.label==="PLAN & ORGANISE"||(group.label==="STUDY & LEARNING"&&showStudy)||(group.label==="WORK & BUSINESS"&&showWork)).map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
    </nav>
    <div className="sidebar-bottom">
     <a className={"nav-link settings-link"+(active("/settings")?" active":"")} href="/settings" onClick={onClose}><Settings2 size={18}/> Settings</a>
-    <div className="sidebar-user"><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{displayName}</strong><span>Personal workspace</span></div>{onSignOut&&<button className="icon-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17}/></button>}</div>
+    <div className="sidebar-user"><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{displayName}</strong><span>{workspaceLabel}</span></div>{onSignOut&&<button className="icon-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17}/></button>}</div>
    </div>
   </aside>
   {mobileOpen&&<button className="nav-backdrop" aria-label="Close navigation" onClick={onClose}/>}
