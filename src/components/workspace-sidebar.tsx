@@ -31,7 +31,12 @@ const groups=[
  ]}
 ];
 export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignOut}:Props){
- const pathname=usePathname();\n const [workspacePreferences,setWorkspacePreferences]=useState<string[]>([]);\n useEffect(()=>{let live=true;supabase?.auth.getUser().then(({data})=>{if(!live)return;const value=data.user?.user_metadata?.workspace_preferences;setWorkspacePreferences(Array.isArray(value)?value:[]);});return()=>{live=false}},[]);\n const showStudy=workspacePreferences.includes("study");\n const showWork=workspacePreferences.includes("business")||workspacePreferences.includes("professional");\n const workspaceLabel=workspacePreferences.includes("business")?"Business workspace":workspacePreferences.includes("professional")?"Professional workspace":workspacePreferences.includes("study")?"Study workspace":"Personal workspace";
+ const pathname=usePathname();
+ const [workspacePreferences,setWorkspacePreferences]=useState<string[]>([]);
+ useEffect(()=>{let live=true;supabase?.auth.getUser().then(({data})=>{if(!live)return;const value=data.user?.user_metadata?.workspace_preferences;setWorkspacePreferences(Array.isArray(value)?value:[]);});return()=>{live=false}},[]);
+ const showStudy=workspacePreferences.includes("study");
+ const showWork=workspacePreferences.includes("business")||workspacePreferences.includes("professional");
+ const workspaceLabel=workspacePreferences.includes("business")?"Business workspace":workspacePreferences.includes("professional")?"Professional workspace":workspacePreferences.includes("study")?"Study workspace":"Personal workspace";
  const active=(href:string)=>href==="/" ? pathname==="/" : pathname===href || pathname.startsWith(href+"/");
  return <>
   <aside className={mobileOpen?"sidebar open":"sidebar"} aria-label="Workspace navigation">
