@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
+import { useRouter } from "next/navigation";
 import { NotificationCenter } from "@/components/notification-center";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
 import { WorkspaceOnboarding } from "@/components/workspace-onboarding";
@@ -21,6 +22,7 @@ const dateLabel = new Intl.DateTimeFormat("en-NG", { weekday: "long", day: "nume
 const timeLabel = new Intl.DateTimeFormat("en-NG", { hour: "numeric", minute: "2-digit" });
 
 export default function Home() {
+  const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
@@ -41,6 +43,7 @@ export default function Home() {
   const [displayName, setDisplayName] = useState("there");
   const [needsWorkspaceSetup, setNeedsWorkspaceSetup] = useState(false);
   const [workspaceCheckComplete, setWorkspaceCheckComplete] = useState(false);
+  const [primaryWorkspace, setPrimaryWorkspace] = useState("");
 
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
@@ -55,11 +58,19 @@ export default function Home() {
     supabase.auth.getUser().then(({ data }) => {
       if (!active) return;
       const metadata = data.user?.user_metadata || {};
-      setNeedsWorkspaceSetup(metadata.workspace_setup_complete !== true || !Array.isArray(metadata.workspace_preferences) || metadata.workspace_preferences.length === 0);
+      const preferences = Array.isArray(metadata.workspace_preferences) ? metadata.workspace_preferences : [];
+      setPrimaryWorkspace(preferences[0] || "");
+      setNeedsWorkspaceSetup(metadata.workspace_setup_complete !== true || preferences.length === 0);
       setWorkspaceCheckComplete(true);
     });
     return () => { active = false; };
   }, [session]);
+
+  useEffect(() => {
+    if (!session || !workspaceCheckComplete || needsWorkspaceSetup) return;
+    if (primaryWorkspace === "business" || primaryWorkspace === "professional") router.replace("/work");
+    else if (primaryWorkspace === "personal") router.replace("/planner");
+  }, [session, workspaceCheckComplete, needsWorkspaceSetup, primaryWorkspace, router]);
 
   useEffect(() => {
     if (!session || !supabase) return;
