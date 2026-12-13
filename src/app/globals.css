@@ -225,3 +225,23 @@
 .project-card-actions{display:flex;justify-content:flex-end;gap:7px}
 .project-board-empty{font-size:10px;text-align:center;color:#9aa4b2;padding:18px 0}
 @media(max-width:650px){.project-board{grid-template-columns:repeat(5,minmax(220px,78vw))}.project-board-summary{gap:7px}.project-board-summary a{margin-left:0;width:100%}}
+
+.workload-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 16px}
+.workload-filters label{display:grid;gap:7px;font-size:10px;font-weight:700;color:#68778d}
+.workload-filters select{height:39px;min-width:0;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:inherit}
+.workload-person{display:grid;grid-template-columns:minmax(0,1fr) 105px 105px;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #f0f2f6}
+.workload-person-meta{display:flex;align-items:center;gap:10px;min-width:0}
+.workload-person-meta>div{display:grid;gap:4px;min-width:0}
+.workload-person-meta strong{font-size:11px;overflow-wrap:anywhere}
+.workload-person-meta small,.workload-person-hours small,.workload-person-total small{font-size:9px;color:var(--muted)}
+.workload-person-hours,.workload-person-total{display:grid;gap:4px;text-align:right}
+.workload-person-hours strong,.workload-person-total strong{font-size:12px;color:var(--ink)}
+.workload-task-row{display:grid;grid-template-columns:minmax(0,1fr) auto 55px;align-items:center;gap:14px;padding:13px 0;border-top:1px solid #f0f2f6}
+.workload-task-main{display:grid;gap:5px;min-width:0}
+.workload-task-main>strong{font-size:11px;overflow-wrap:anywhere}
+.workload-task-main>small{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:9px}
+.workload-task-meta{display:grid;justify-items:end;gap:6px}
+.workload-task-meta>small{font-size:9px;color:var(--muted)}
+.workload-task-effort{text-align:right;font-size:11px;font-weight:700;color:#52627a}
+.workload-stat-grid{margin-bottom:16px}
+@media(max-width:650px){.workload-filters{grid-template-columns:1fr}.workload-person{grid-template-columns:minmax(0,1fr) 78px 78px;gap:7px}.workload-task-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.workload-task-effort{grid-column:2;grid-row:1}.workload-task-meta{grid-column:1;grid-row:2;display:flex;justify-items:start;align-items:center;gap:9px}.workload-task-meta .priority-chip{order:0}}
