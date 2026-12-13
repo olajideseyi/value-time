@@ -27,7 +27,9 @@ export default function SuperAdminPage(){
  const [refreshing,setRefreshing]=useState(false);
  const [error,setError]=useState("");
  const [query,setQuery]=useState("");
- const [range,setRange]=useState<"7"|"30">("30");\n const [accountAction,setAccountAction]=useState<string|null>(null);\n const [actionError,setActionError]=useState("");
+ const [range,setRange]=useState<"7"|"30">("30");
+ const [accountAction,setAccountAction]=useState<string|null>(null);
+ const [actionError,setActionError]=useState("");
  const load=useCallback(async()=>{
   if(!supabase){setError("Platform connection is unavailable.");setLoading(false);return;}
   setRefreshing(true);setError("");
