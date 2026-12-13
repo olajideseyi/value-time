@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {Menu,Users,UserPlus,Clock3,ShieldCheck,Trash2,RefreshCw,ArrowRight,Activity} from "lucide-react";
+import {Menu,Users,UserPlus,Clock3,ShieldCheck,Trash2,RefreshCw,ArrowRight,Activity,Eye,EyeOff} from "lucide-react";
 import {supabase} from "@/lib/supabase";
 import {WorkspaceSidebar} from "@/components/workspace-sidebar";
 
@@ -13,6 +13,7 @@ export default function TeamWorkspace(){
  const [mobileNav,setMobileNav]=useState(false),[uid,setUid]=useState(""),[email,setEmail]=useState(""),[name,setName]=useState("there");
  const [projects,setProjects]=useState<any[]>([]),[members,setMembers]=useState<any[]>([]),[sent,setSent]=useState<any[]>([]),[incoming,setIncoming]=useState<any[]>([]),[activity,setActivity]=useState<any[]>([]);
  const [projectId,setProjectId]=useState(""),[inviteEmail,setInviteEmail]=useState(""),[role,setRole]=useState("member"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[shareText,setShareText]=useState("");
+ const [showPrivateEmails,setShowPrivateEmails]=useState(false);
  const refresh=useCallback(async()=>{
   if(!supabase)return;
   const {data:{session}}=await supabase.auth.getSession();
