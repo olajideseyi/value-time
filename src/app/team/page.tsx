@@ -14,7 +14,7 @@ export default function TeamWorkspace(){
  const refresh=useCallback(async()=>{
   if(!supabase)return;
   const {data:{session}}=await supabase.auth.getSession();
-  if(!session){router.replace("/");return;}
+  if(!session){router.replace("/");return;}const selected=session.user.user_metadata?.workspace_preferences;if(!Array.isArray(selected)||(!selected.includes("business")&&!selected.includes("professional"))){router.replace(selected?.includes("study")?"/":"/planner");return;}
   const userId=session.user.id,userEmail=(session.user.email||"").toLowerCase();
   setUid(userId);setEmail(userEmail);
   const [profile,projectResult,incomingResult,sentResult]=await Promise.all([
