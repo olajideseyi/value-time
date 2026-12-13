@@ -42,9 +42,26 @@ export default function TeamWorkspace(){
   if(!projectId||!target){setError("Choose a project and enter an email address.");return;}
   if(target===email){setError("You cannot invite your own account.");return;}
   setBusy(true);setError("");setMessage("");
-  const {error:saveError}=await supabase.from("project_invitations").insert({project_id:projectId,invited_email:target,role,invited_by:uid});
+  const {data:createdInvitation,error:saveError}=await supabase.from("project_invitations").insert({project_id:projectId,invited_email:target,role,invited_by:uid}).select("id").single();
   if(saveError)setError(saveError.code==="23505"?"A pending invitation or existing membership already exists for this email on this project.":saveError.message);
-  else{const projectLabel=projects.find(p=>p.id===projectId)?.name||"a Value Time project";const note="You have been invited to collaborate on "+projectLabel+" in Value Time. Sign in or create an account using "+target+", then open "+window.location.origin+"/team to review and accept the invitation. The invitation expires in 7 days.";setShareText(note);try{await navigator.clipboard.writeText(note);setMessage("Invitation created. A message you can share with the collaborator has been copied.");}catch{setMessage("Invitation created. Copy the invitation message below and share it with the collaborator.");}setInviteEmail("");await refresh();}
+  else{
+   const projectLabel=projects.find(p=>p.id===projectId)?.name||"a Value Time project";
+   const note="You have been invited to collaborate on "+projectLabel+" in Value Time. Sign in or create an account using "+target+", then open "+window.location.origin+"/team to review and accept the invitation. The invitation expires in 7 days.";
+   setShareText(note);let emailSent=false,emailError="";
+   try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session?.access_token)throw new Error("Your session expired. Please sign in again.");
+    const workerUrl=process.env.NEXT_PUBLIC_REMINDER_WORKER_URL||"https://value-time-reminder-worker.olajideseyi7465.workers.dev";
+    const response=await fetch(workerUrl.replace(/\\/$/,"")+"/invite-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({invitationId:createdInvitation.id})});
+    const result=await response.json() as {sent?:boolean;alreadySent?:boolean;error?:string};
+    if(!response.ok||!result.sent)throw new Error(result.error||"The invitation email could not be sent.");
+    emailSent=true;
+   }catch(error){emailError=error instanceof Error?error.message:"The invitation email could not be sent.";}
+   try{await navigator.clipboard.writeText(note);}catch{}
+   if(emailSent)setMessage("Invitation created and email sent to "+target+". A backup invitation message has also been copied.");
+   else setMessage("Invitation created, but the email was not sent: "+emailError+" You can still share the invitation message below.");
+   setInviteEmail("");await refresh();
+  }
   setBusy(false);
  }
  async function accept(id:string){
