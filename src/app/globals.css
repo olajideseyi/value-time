@@ -270,3 +270,40 @@
 .workspace-choice.selected .workspace-choice-check{background:#4e75bd;border-color:#4e75bd}
 .workspace-onboarding-note{display:block;text-align:center;color:#8995a5;font-size:10px;margin-top:13px}
 @media(max-width:600px){.workspace-onboarding{padding:12px}.workspace-onboarding-panel{padding:23px 17px;border-radius:15px}.workspace-choice-grid{grid-template-columns:1fr;gap:9px}.workspace-choice{min-height:0;padding:14px}}
+
+
+/* Business operations overview */
+.business-welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:22px 24px;margin:0 0 16px;border:1px solid #e6edf7;border-radius:15px;background:linear-gradient(115deg,#f4f7ff 0%,#fff 72%)}
+.business-welcome h2{font-size:21px;letter-spacing:-.55px;color:#263954;margin:7px 0}
+.business-welcome p{font-size:11px;color:#7e8ba0;margin:0}
+.business-welcome .primary-button{white-space:nowrap;text-decoration:none}
+.business-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.business-kpi{display:grid;gap:10px;min-width:0;padding:16px;border:1px solid #e8edf4;border-radius:12px;background:#fff;text-decoration:none;transition:border-color .15s,transform .15s}
+.business-kpi:hover{border-color:#b9c9e2;transform:translateY(-1px)}
+.business-kpi>span{display:flex;align-items:center;gap:7px;color:#71809a;font-size:9px;font-weight:800;letter-spacing:.5px}
+.business-kpi>strong{font-size:27px;line-height:1;color:#293d5b}
+.business-kpi>small{font-size:9px;color:#8a96a8}
+.business-dashboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+.business-dashboard-panel{min-width:0;padding:18px}
+.business-dashboard-panel .team-panel-heading{margin-bottom:12px}
+.business-dashboard-panel .team-panel-heading h2,.business-quick-links h2{font-size:15px;color:#2b3e5a;margin:5px 0}
+.business-dashboard-panel .team-panel-heading>a{display:flex;align-items:center;gap:4px;color:#5075b6;text-decoration:none;font-size:10px;font-weight:700}
+.business-project-row{display:flex;align-items:center;gap:11px;padding:12px 0;border-top:1px solid #eff2f6;text-decoration:none;color:inherit}
+.business-project-mark{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border-radius:9px;background:#edf3ff;color:#5478b8}
+.business-project-row>span:nth-child(2),.business-meeting-row>span:nth-child(2){display:grid;gap:4px;flex:1;min-width:0}
+.business-project-row strong,.business-meeting-row strong{font-size:10px;color:#344660;overflow-wrap:anywhere}
+.business-project-row small,.business-meeting-row small{display:flex;align-items:center;gap:5px;font-size:9px;color:#8995a6;text-transform:capitalize}
+.business-project-row>svg{color:#9aa6b7}
+.business-meeting-row{display:flex;align-items:center;gap:11px;padding:11px 0;border-top:1px solid #eff2f6}
+.business-meeting-date{width:36px;height:39px;flex:0 0 36px;display:grid;align-content:center;justify-items:center;border-radius:8px;background:#f1f5fb;color:#5473a7}
+.business-meeting-date strong{font-size:15px;line-height:1}
+.business-meeting-date small{font-size:8px;text-transform:uppercase}
+.business-quick-links{margin-top:8px}
+.business-quick-links>div:first-child{margin-bottom:12px}
+.business-quick-links .work-hub-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.business-quick-links .work-hub-card{min-height:145px;padding:14px}
+.business-quick-links .work-hub-card>strong{font-size:11px}
+.business-quick-links .work-hub-card>span{font-size:9px;line-height:1.5}
+.business-quick-links .work-hub-card>em{font-size:9px}
+@media(max-width:900px){.business-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business-quick-links .work-hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.business-welcome{align-items:flex-start;flex-direction:column;padding:18px}.business-welcome h2{font-size:19px}.business-dashboard-grid{grid-template-columns:1fr}.business-kpi-grid{gap:8px}.business-kpi{padding:13px}.business-kpi>strong{font-size:24px}.business-quick-links .work-hub-grid{grid-template-columns:1fr}.business-quick-links .work-hub-card{min-height:0}}
