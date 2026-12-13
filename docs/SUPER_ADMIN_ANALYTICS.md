@@ -11,13 +11,13 @@ The owner control centre is available at `/super-admin`.
 
 ## Tracked information
 
-The app currently records route/page views when a signed-in member navigates between workspace pages. It does not collect task contents, assignment text, client notes, passwords, message contents, or keystrokes.
+The app records route/page views when a signed-in member navigates between workspace pages. It also records successful create, update, and delete actions in the generic workspace sections. It does not collect task contents, assignment text, client notes, passwords, message contents, or keystrokes.
 
 The dashboard reports:
 - Total registered accounts and registrations today, in the last 7 days, and in the last 30 days.
 - Daily, weekly, and monthly active members based on recorded page visits.
 - Daily active member trend for the last 30 days.
-- Most visited routes and recent page-view activity.
+- Most visited routes, successful create/update/delete actions in supported sections, and recent member activity.
 - Member email, registration date, last sign-in, email confirmation state, and selected workspace preferences.
 
 ## Important metric definitions
@@ -25,7 +25,7 @@ The dashboard reports:
 - "Active" means at least one recorded page view in the selected period. It does not mean the person is currently online.
 - "Last active" in the member table currently uses Supabase Auth's last sign-in timestamp, not the most recent page-view timestamp.
 - The dashboard displays up to 500 newest accounts and the analytics function currently reads up to 10,000 page-view events in the last 30 days.
-- Feature adoption is route-visit analytics, not yet completion or conversion analytics. Individual feature actions can be instrumented in later phases.
+- Feature adoption separates page visits from successful create/update/delete actions in the generic section manager. This is an initial usage signal, not a full funnel, conversion, or feature reliability report.
 
 ## Deployment
 
