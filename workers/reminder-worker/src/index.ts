@@ -360,4 +360,65 @@ export default {async scheduled(_event:WorkerScheduledController,env:Env,ctx:Wor
   runScheduledJob("daily_summaries",()=>processDailySummaries(env)),
   runScheduledJob("abu_portal_checks",()=>processAbuPortalChecks(env))
  ]));
-},async fetch(request:Request,env:Env){const config=checkRequiredConfig(env);return Response.json({service:"value-time-reminder-worker",status:config.missing.length?"configuration_incomplete":"running",required_missing:config.missing,optional_present:config.optional},{headers:{"Cache-Control":"no-store"}});}};
+},async fetch(request:Request,env:Env){
+ const origin=request.headers.get("Origin")||"";
+ const allowedOrigins=["https://value-time.olajideseyi7465.workers.dev","http://localhost:3000","http://127.0.0.1:3000"];
+ const corsOrigin=allowedOrigins.includes(origin)?origin:"https://value-time.olajideseyi7465.workers.dev";
+ const corsHeaders={"Access-Control-Allow-Origin":corsOrigin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Vary":"Origin","Cache-Control":"no-store"};
+ if(request.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders});
+ const url=new URL(request.url);
+ if(request.method==="POST"&&url.pathname==="/invite-email"){
+  if(!allowedOrigins.includes(origin))return Response.json({error:"Origin is not allowed."},{status:403,headers:corsHeaders});
+  try{
+   if(!env.RESEND_API_KEY||!env.EMAIL_FROM)throw new Error("Email delivery is not configured on the reminder Worker.");
+   const authorization=request.headers.get("Authorization")||"";
+   if(!authorization.startsWith("Bearer "))return Response.json({error:"Sign in is required."},{status:401,headers:corsHeaders});
+   const token=authorization.slice(7);
+   const base=env.SUPABASE_URL.replace(/\/$/,"");
+   const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
+   const authResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+token}});
+   if(!authResponse.ok)return Response.json({error:"Your session could not be verified. Please sign in again."},{status:401,headers:corsHeaders});
+   const user=await authResponse.json() as {id:string;email?:string};
+   const body=await request.json() as {invitationId?:string};
+   if(!body.invitationId||!/^[0-9a-f-]{36}$/i.test(body.invitationId))return Response.json({error:"A valid invitation is required."},{status:400,headers:corsHeaders});
+   const invitationUrl=new URL(base+"/rest/v1/project_invitations");
+   invitationUrl.searchParams.set("select","id,project_id,invited_email,role,status,expires_at,invited_by");
+   invitationUrl.searchParams.set("id","eq."+body.invitationId);
+   invitationUrl.searchParams.set("limit","1");
+   const invitationResponse=await fetch(invitationUrl,{headers});
+   if(!invitationResponse.ok)throw new Error("Could not verify the invitation.");
+   const invitations=await invitationResponse.json() as {id:string;project_id:string;invited_email:string;role:string;status:string;expires_at:string;invited_by:string}[];
+   const invitation=invitations[0];
+   if(!invitation||invitation.invited_by!==user.id||invitation.status!=="pending"||new Date(invitation.expires_at)<=new Date())return Response.json({error:"This invitation is no longer valid or you do not have permission to send it."},{status:403,headers:corsHeaders});
+   const projectUrl=new URL(base+"/rest/v1/projects");
+   projectUrl.searchParams.set("select","id,name,user_id");
+   projectUrl.searchParams.set("id","eq."+invitation.project_id);
+   projectUrl.searchParams.set("user_id","eq."+user.id);
+   projectUrl.searchParams.set("limit","1");
+   const projectResponse=await fetch(projectUrl,{headers});
+   if(!projectResponse.ok)throw new Error("Could not verify project ownership.");
+   const projects=await projectResponse.json() as {id:string;name:string;user_id:string}[];
+   const project=projects[0];
+   if(!project)return Response.json({error:"Only the project owner can send this invitation."},{status:403,headers:corsHeaders});
+   const activityUrl=new URL(base+"/rest/v1/project_activity");
+   activityUrl.searchParams.set("select","id");
+   activityUrl.searchParams.set("project_id","eq."+project.id);
+   activityUrl.searchParams.set("event_type","eq.invitation_email_sent");
+   activityUrl.searchParams.set("metadata->>invitation_id","eq."+invitation.id);
+   activityUrl.searchParams.set("limit","1");
+   const activityResponse=await fetch(activityUrl,{headers});
+   if(activityResponse.ok&&(await activityResponse.json() as unknown[]).length)return Response.json({sent:true,alreadySent:true},{headers:corsHeaders});
+   const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]!));
+   const appUrl="https://value-time.olajideseyi7465.workers.dev";
+   const link=appUrl+"/team";
+   const roleLabel=invitation.role==="viewer"?"viewer (read-only access)":"member (can update assigned tasks)";
+   const html="<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:32px;color:#17243a'><p style='color:#3567d6;font-weight:700;letter-spacing:2px'>VALUE TIME</p><h1 style='font-size:25px'>You have a project invitation</h1><p>You have been invited to collaborate on <strong>"+escapeHtml(project.name)+"</strong> as a "+roleLabel+".</p><p>Sign in or create a Value Time account using <strong>"+escapeHtml(invitation.invited_email)+"</strong>, then open your Team workspace to review and accept the invitation.</p><p style='margin:28px 0'><a href='"+link+"' style='background:#3567d6;color:#fff;text-decoration:none;padding:13px 20px;border-radius:8px;display:inline-block'>Review invitation</a></p><p style='color:#64748b;font-size:13px'>This invitation expires in 7 days. If you were not expecting it, you can ignore this email.</p><p style='color:#8793a5;font-size:12px'>Value Time · Work better, together.</p></div>";
+   const providerId=await sendEmail(env,invitation.invited_email,"You're invited to "+project.name+" · Value Time",html);
+   const activityInsert=await fetch(base+"/rest/v1/project_activity",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({project_id:project.id,actor_user_id:user.id,actor_email:user.email||null,event_type:"invitation_email_sent",message:"Sent a project invitation email to "+invitation.invited_email,metadata:{invitation_id:invitation.id,resend_message_id:providerId}})});
+   if(!activityInsert.ok)console.error("Invitation email sent, but activity log could not be saved:",await activityInsert.text());
+   return Response.json({sent:true},{headers:corsHeaders});
+  }catch(error){const message=error instanceof Error?error.message:"Invitation email could not be sent.";return Response.json({error:message},{status:500,headers:corsHeaders});}
+ }
+ const config=checkRequiredConfig(env);
+ return Response.json({service:"value-time-reminder-worker",status:config.missing.length?"configuration_incomplete":"running",required_missing:config.missing,optional_present:config.optional},{headers:corsHeaders});
+}};
