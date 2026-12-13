@@ -245,3 +245,9 @@
 .workload-task-effort{text-align:right;font-size:11px;font-weight:700;color:#52627a}
 .workload-stat-grid{margin-bottom:16px}
 @media(max-width:650px){.workload-filters{grid-template-columns:1fr}.workload-person{grid-template-columns:minmax(0,1fr) 78px 78px;gap:7px}.workload-task-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.workload-task-effort{grid-column:2;grid-row:1}.workload-task-meta{grid-column:1;grid-row:2;display:flex;justify-items:start;align-items:center;gap:9px}.workload-task-meta .priority-chip{order:0}}
+
+.priority-chip{display:inline-flex;align-items:center;padding:4px 7px;border-radius:20px;background:#edf2fa;color:#64748b;font-size:9px;font-weight:700;text-transform:capitalize}
+.priority-urgent{background:#fff0ef;color:#b84f48}
+.priority-high{background:#fff5e9;color:#a66a24}
+.priority-medium{background:#edf3ff;color:#4d70b5}
+.priority-low{background:#eff5f0;color:#587b62}
