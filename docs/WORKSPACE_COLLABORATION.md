@@ -10,6 +10,7 @@
 - Members can view shared project work, create tasks assigned to themselves, and update tasks assigned to them.
 - Viewers have read-only access to shared projects and tasks.
 - Project owners can assign tasks to eligible collaborators, update project status, and remove collaborators.
+- When a project owner assigns a task to another member, Value Time queues an in-app notification and, where configured and enabled, an email and background push notification. The reminder Worker validates the task, project owner and membership before queueing the notification. Repeated requests for the same assignment are deduplicated.
 - Project activity records project and task creation and updates.
 
 ## Reports
@@ -22,4 +23,4 @@ Collaboration tables use Row Level Security. Project membership is scoped to ind
 
 ## Current scope
 
-Teams are currently project-based. Organisation-wide teams, task assignment notifications, advanced financial reporting, and cross-project workload planning remain future enhancements. Invitation email delivery depends on deploying the updated reminder Worker and configuring its existing Resend secrets.
+Teams are currently project-based. Organisation-wide teams, organisation-wide teams, advanced financial reporting, and cross-project workload planning remain future enhancements. Assignment notifications depend on deploying the updated reminder Worker; email and push delivery also depend on the user's preferences and the corresponding Worker configuration. Invitation email delivery depends on deploying the updated reminder Worker and configuring its existing Resend secrets.
