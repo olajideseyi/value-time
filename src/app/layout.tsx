@@ -4,7 +4,7 @@ import { InstallAppButton, ReminderEngine } from "@/components/app-capabilities"
 
 export const metadata: Metadata = {
   title: "Value Time — Make every moment count",
-  description: "Your personal timetable, tasks, assignments and smart reminders in one place.",
+  description: "Run your business, organise projects and teams, manage clients, and plan your time in one workspace.",
   manifest: "/manifest.webmanifest",
 };
 
