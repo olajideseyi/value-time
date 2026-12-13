@@ -23,3 +23,19 @@ export async function trackPageView(route: string) {
     // Analytics must never interrupt a user's normal workflow.
   }
 }
+
+export async function trackFeatureAction(route: string, action: string) {
+  if (!supabase) return;
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase.from("user_activity_events").insert({
+      user_id: user.id,
+      event_name: "feature_action",
+      route,
+      metadata: { action },
+    });
+  } catch {
+    // Analytics must never interrupt a user's normal workflow.
+  }
+}
