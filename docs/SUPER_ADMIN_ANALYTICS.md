@@ -1,0 +1,33 @@
+# Super Admin usage analytics
+
+The owner control centre is available at `/super-admin`.
+
+## Authorization
+
+- The UI only displays the navigation entry for `olajideseyi7465@gmail.com`.
+- The `admin-analytics` Supabase Edge Function verifies the bearer token with Supabase Auth and independently checks the authenticated email against the owner address.
+- The Edge Function uses the server-side service role key only inside the Supabase Edge Function. It is never sent to the browser.
+- The `user_activity_events` table has RLS enabled. Members can insert events only for their own authenticated user ID. Read access is restricted to the owner email. Events cannot be updated or deleted by browser clients.
+
+## Tracked information
+
+The app currently records route/page views when a signed-in member navigates between workspace pages. It does not collect task contents, assignment text, client notes, passwords, message contents, or keystrokes.
+
+The dashboard reports:
+- Total registered accounts and registrations today, in the last 7 days, and in the last 30 days.
+- Daily, weekly, and monthly active members based on recorded page visits.
+- Daily active member trend for the last 30 days.
+- Most visited routes and recent page-view activity.
+- Member email, registration date, last sign-in, email confirmation state, and selected workspace preferences.
+
+## Important metric definitions
+
+- "Active" means at least one recorded page view in the selected period. It does not mean the person is currently online.
+- "Last active" in the member table currently uses Supabase Auth's last sign-in timestamp, not the most recent page-view timestamp.
+- The dashboard displays up to 500 newest accounts and the analytics function currently reads up to 10,000 page-view events in the last 30 days.
+- Feature adoption is route-visit analytics, not yet completion or conversion analytics. Individual feature actions can be instrumented in later phases.
+
+## Deployment
+
+The database migration is `supabase/migrations/20261213000100_super_admin_usage_analytics.sql`.
+The deployed Supabase Edge Function is `admin-analytics` with JWT verification enabled. Its source is in `supabase/functions/admin-analytics/index.ts`.
