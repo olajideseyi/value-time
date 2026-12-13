@@ -12,6 +12,7 @@ Value Time is a multi-user academic and personal productivity workspace. It brin
 - Smart assignment intake from Excel/CSV files and screenshots, using in-browser OCR with editable review fields before import; duplicate detection prevents repeat records.
 - Private assignment file submissions (PDF, Office documents and images; 20 MB limit) with temporary signed viewing links.
 - Tasks with priorities, due dates, daily/weekly/monthly recurrence, parent-linked subtasks, project-member assignment and assignment notifications (in-app, with email/push when enabled and configured).
+- Cross-project Workload Planning with assignee breakdowns, overdue task counts, estimated effort due within seven days, and project/assignee filters.
 - Reminders, configurable alarm tones, volume and repeat preferences.
 - Focus sessions, productivity habits and habit entries.
 - Notes and learning resources linked to courses.
