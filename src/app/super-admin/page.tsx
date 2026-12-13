@@ -47,8 +47,7 @@ export default function SuperAdminPage(){
  const exportUsers=()=>{
   if(!data)return;
   const rows=[["Email","Registered","Last sign in","Confirmed","Workspaces","Status"],...filteredUsers.map(user=>[user.email,user.created_at,user.last_sign_in_at||"",user.confirmed_at?"Yes":"No",user.workspaces.join("; "),user.status])];
-  const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(",")).join("
-");
+  const csv=rows.map(row=>row.map(value=>'"'+String(value).replaceAll('"','""')+'"').join(",")).join(String.fromCharCode(10));
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
   const anchor=document.createElement("a");anchor.href=url;anchor.download="valuetime-users.csv";anchor.click();URL.revokeObjectURL(url);
  };
