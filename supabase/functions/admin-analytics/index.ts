@@ -67,6 +67,8 @@ Deno.serve(async (req: Request) => {
       setup_complete: u.user_metadata?.workspace_setup_complete === true,
       status: u.banned_until && new Date(u.banned_until).getTime() > now ? "suspended" : "active",
     })).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    const { data: auditRows, error: auditError } = await admin.from("admin_audit_logs").select("id,actor_user_id,target_user_id,action,reason,created_at").order("created_at",{ascending:false}).limit(20);
+    if (auditError) throw auditError;
     const recentActivity = (events || []).slice(0, 30).map((e) => ({
       id: e.id, user_id: e.user_id, route: e.route, event_name: e.event_name, created_at: e.created_at,
       email: users.find((u) => u.id === e.user_id)?.email || "Unknown account",
@@ -74,7 +76,7 @@ Deno.serve(async (req: Request) => {
     return json({
       generated_at: new Date().toISOString(),
       stats: { total_users: users.length, registered_today: registeredToday, registered_7d: registeredWeek, registered_30d: registeredMonth, active_today: activeToday, active_7d: activeWeek, active_30d: activeMonth, tracked_events_30d: (events || []).length },
-      daily_active: dailyActive, top_features: topFeatures, users: userRows.slice(0, 500), recent_activity: recentActivity,
+      daily_active: dailyActive, top_features: topFeatures, users: userRows.slice(0, 500), recent_activity: recentActivity, audit_logs: (auditRows || []).map((row) => ({ ...row, actor_email: users.find((u) => u.id === row.actor_user_id)?.email || "Unknown admin", target_email: users.find((u) => u.id === row.target_user_id)?.email || "Unknown member" })),
     });
   } catch (error) {
     console.error("admin-analytics failed", error);
