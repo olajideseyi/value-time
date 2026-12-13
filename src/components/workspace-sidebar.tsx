@@ -4,7 +4,7 @@ import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
 import {supabase} from "@/lib/supabase";
 import {trackPageView} from "@/lib/usage-analytics";
-import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus} from "lucide-react";
+import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus,SlidersHorizontal} from "lucide-react";
 
 type Props={displayName?:string;mobileOpen:boolean;onClose:()=>void;onSignOut?:()=>void};
 const groups=[
@@ -15,12 +15,6 @@ const groups=[
   {href:"/planner",label:"Daily planner",icon:CalendarDays},
   {href:"/reminders",label:"Alarms & reminders",icon:AlarmClock}
  ]},
- {label:"STUDY & LEARNING",items:[
-  {href:"/courses",label:"Courses & learning",icon:BookOpen},
-  {href:"/assignments",label:"Assignments",icon:ClipboardList},
-  {href:"/exams",label:"Exams & assessments",icon:CalendarDays},
-  {href:"/notes",label:"Notes & resources",icon:FileText}
- ]},
  {label:"WORK & BUSINESS",items:[
   {href:"/work",label:"Business & work hub",icon:BriefcaseBusiness},
   {href:"/projects",label:"Projects",icon:FolderKanban},
@@ -29,7 +23,13 @@ const groups=[
   {href:"/team",label:"Team workspace",icon:UserPlus},
   {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined},
   {href:"/workload",label:"Workload planning",icon:Clock3}
- ]}
+ ]} {label:"STUDY & LEARNING",items:[
+  {href:"/courses",label:"Courses & learning",icon:BookOpen},
+  {href:"/assignments",label:"Assignments",icon:ClipboardList},
+  {href:"/exams",label:"Exams & assessments",icon:CalendarDays},
+  {href:"/notes",label:"Notes & resources",icon:FileText}
+ ]},
+
 ];
 export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignOut}:Props){
  const pathname=usePathname();
@@ -51,7 +51,7 @@ export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignO
     {groups.filter(group=>group.label==="PLAN & ORGANISE"||(group.label==="STUDY & LEARNING"&&showStudy)||(group.label==="WORK & BUSINESS"&&showWork)).map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
    </nav>
    <div className="sidebar-bottom">
-    <a className={"nav-link settings-link"+(active("/settings")?" active":"")} href="/settings" onClick={onClose}><Settings2 size={18}/> Settings</a>
+    <Link className={"nav-link"+(active("/workspace-settings")?" active":"")} href="/workspace-settings" onClick={onClose}><SlidersHorizontal size={18}/> My workspaces</Link><a className={"nav-link settings-link"+(active("/settings")?" active":"")} href="/settings" onClick={onClose}><Settings2 size={18}/> Settings</a>
     <div className="sidebar-user"><div className="avatar">{displayName.slice(0,1).toUpperCase()}</div><div className="user-meta"><strong>{displayName}</strong><span>{workspaceLabel}</span></div>{onSignOut&&<button className="icon-button" onClick={onSignOut} aria-label="Sign out"><LogOut size={17}/></button>}</div>
    </div>
   </aside>
