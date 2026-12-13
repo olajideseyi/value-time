@@ -23,8 +23,8 @@ The dashboard reports:
 ## Important metric definitions
 
 - "Active" means at least one recorded page view in the selected period. It does not mean the person is currently online.
-- "Last active" in the member table currently uses Supabase Auth's last sign-in timestamp, not the most recent page-view timestamp.
-- The dashboard displays up to 500 newest accounts and the analytics function currently reads up to 10,000 page-view events in the last 30 days.
+- "Last activity" uses the most recent tracked page view or successful action within the 30-day analytics window, falling back to Supabase Auth last sign-in when no recent event exists.
+- The dashboard displays up to 500 newest accounts and the analytics function currently reads up to 10,000 page-view and feature-action events in the last 30 days.
 - Feature adoption separates page visits from successful create/update/delete actions in the generic section manager. This is an initial usage signal, not a full funnel, conversion, or feature reliability report.
 
 ## Deployment
