@@ -5,7 +5,8 @@
 - Project owners can invite a collaborator by the email address used by that person's Value Time account.
 - Invitations expire after seven days and can be revoked by the project owner.
 - The invitation is visible to the invited person after they sign in with the matching email address and open **Team workspace**.
-- The invite creator can copy the generated invitation note and share it manually. Automated invitation email delivery is not connected yet.
+- The Team workspace creates the invitation and requests automatic email delivery through the reminder Worker. If delivery is unavailable, it keeps a copyable invitation note as a fallback.
+- The Worker verifies the signed-in user's Supabase session, confirms project ownership and invitation validity, and sends through the existing Resend configuration. Sent invitation emails are recorded in the project activity feed.
 - Members can view shared project work, create tasks assigned to themselves, and update tasks assigned to them.
 - Viewers have read-only access to shared projects and tasks.
 - Project owners can assign tasks to eligible collaborators, update project status, and remove collaborators.
@@ -21,4 +22,4 @@ Collaboration tables use Row Level Security. Project membership is scoped to ind
 
 ## Current scope
 
-Teams are currently project-based. Organisation-wide teams, automated invitation emails, task assignment notifications, advanced financial reporting, and cross-project workload planning remain future enhancements.
+Teams are currently project-based. Organisation-wide teams, task assignment notifications, advanced financial reporting, and cross-project workload planning remain future enhancements. Invitation email delivery depends on deploying the updated reminder Worker and configuring its existing Resend secrets.
