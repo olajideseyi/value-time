@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { Session } from "@supabase/supabase-js";
 import { NotificationCenter } from "@/components/notification-center";
 import { WorkspaceSidebar } from "@/components/workspace-sidebar";
+import { WorkspaceOnboarding } from "@/components/workspace-onboarding";
 
 type Task = { id: string; title: string; status: string; priority: string; due_at: string | null };
 type Schedule = { id: string; title: string; starts_at: string; ends_at: string; location: string | null; activity_type: string; recurrence_type?: string; recurrence_days?: number[]; recurrence_until?: string | null; lecturer_name?: string | null };
@@ -38,6 +39,8 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [displayName, setDisplayName] = useState("there");
+  const [needsWorkspaceSetup, setNeedsWorkspaceSetup] = useState(false);
+  const [workspaceCheckComplete, setWorkspaceCheckComplete] = useState(false);
 
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return; }
@@ -45,6 +48,18 @@ export default function Home() {
     const { data } = supabase.auth.onAuthStateChange((event, next) => { setSession(next); if (event === "PASSWORD_RECOVERY") setRecoveryMode(true); });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!session || !supabase) { setNeedsWorkspaceSetup(false); setWorkspaceCheckComplete(false); return; }
+    let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      const metadata = data.user?.user_metadata || {};
+      setNeedsWorkspaceSetup(metadata.workspace_setup_complete !== true || !Array.isArray(metadata.workspace_preferences) || metadata.workspace_preferences.length === 0);
+      setWorkspaceCheckComplete(true);
+    });
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     if (!session || !supabase) return;
@@ -100,6 +115,8 @@ export default function Home() {
   if (authLoading) return <main className="loading-screen"><div className="loader-mark"><Clock3 size={25}/></div><span>Preparing your workspace…</span></main>;
 
   if (session && recoveryMode) return <main className="auth-page"><section className="auth-panel"><div className="auth-form-wrap"><span className="eyebrow muted">SECURE YOUR ACCOUNT</span><h2>Choose a new password.</h2><p className="auth-subtitle">Use a password you have not used before.</p><form className="auth-form" onSubmit={async(e)=>{e.preventDefault();if(!supabase)return;setBusy(true);const {error}=await supabase.auth.updateUser({password});setAuthError(error?.message||"Your password has been updated. You can continue to your workspace.");if(!error)setRecoveryMode(false);setBusy(false);}}><label>New password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required placeholder="At least 8 characters"/></label>{authError&&<p className="form-error">{authError}</p>}<button className="primary-button full-button" disabled={busy}>{busy?"Updating…":"Update password"}<ArrowRight size={17}/></button></form></div></section></main>;
+
+  if (session && workspaceCheckComplete && needsWorkspaceSetup) return <WorkspaceOnboarding onComplete={() => setNeedsWorkspaceSetup(false)} />;
 
   if (!session) return <main className="auth-page">
     <section className="auth-visual">
