@@ -13,7 +13,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
   },
   "dependencies": {
-    "@opennextjs/cloudflare": "latest",
+    "@opennextjs/cloudflare": "1.20.17",
     "@supabase/supabase-js": "^2.57.0",
     "lucide-react": "^0.468.0",
     "next": "^15.5.0",
@@ -27,6 +27,13 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.7.0",
-    "wrangler": "latest"
+    "wrangler": "4.164.0"
+  },
+  "overrides": {
+    "postcss": "^8.5.23",
+    "terser": "^5.51.4",
+    "unzipper": "^0.12.5",
+    "glob": "^14.0.8",
+    "uuid": "^11.1.1"
   }
 }
