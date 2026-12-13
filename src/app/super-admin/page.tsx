@@ -12,7 +12,7 @@ type AdminData={
  daily_active:{date:string;active_users:number}[];
  top_features:{route:string;views:number;actions:number}[];
  users:{id:string;email:string;created_at:string;last_sign_in_at:string|null;last_activity_at:string|null;confirmed_at:string|null;workspaces:string[];setup_complete:boolean;status:string}[];
- recent_activity:{id:string;user_id:string;route:string;event_name:string;created_at:string;email:string}[];
+ recent_activity:{id:string;user_id:string;route:string;event_name:string;created_at:string;email:string}[];\n audit_logs:{id:string;action:string;reason:string;created_at:string;actor_email:string;target_email:string}[];
 };
 const number=(value:number)=>new Intl.NumberFormat("en-NG").format(value||0);
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"Never";
