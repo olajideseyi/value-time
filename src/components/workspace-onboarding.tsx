@@ -4,6 +4,7 @@ import {useState} from "react";
 import {BriefcaseBusiness,UserRound,GraduationCap,Target,ArrowRight,Check} from "lucide-react";
 import {supabase} from "@/lib/supabase";
 
+const workspaceOrder=["business","professional","personal","study"];
 const choices=[
  {id:"business",title:"Business",description:"Run operations, manage clients, projects, teams and reporting.",icon:BriefcaseBusiness},
  {id:"professional",title:"Work & professional",description:"Organise responsibilities, projects, meetings and deliverables.",icon:UserRound},
@@ -21,7 +22,7 @@ export function WorkspaceOnboarding({onComplete}:{onComplete:()=>void}){
   setSaving(true);setError("");
   const {data:{user},error:readError}=await supabase.auth.getUser();
   if(readError||!user){setError(readError?.message||"Please sign in again.");setSaving(false);return;}
-  const {error:updateError}=await supabase.auth.updateUser({data:{...user.user_metadata,workspace_preferences:selected,workspace_setup_complete:true}});
+  const {error:updateError}=await supabase.auth.updateUser({data:{...user.user_metadata,workspace_preferences:selected.slice().sort((a,b)=>workspaceOrder.indexOf(a)-workspaceOrder.indexOf(b)),workspace_setup_complete:true}});
   if(updateError){setError(updateError.message);setSaving(false);return;}
   onComplete();setSaving(false);
  }
