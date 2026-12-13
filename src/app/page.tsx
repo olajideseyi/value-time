@@ -73,7 +73,7 @@ export default function Home() {
   }, [session, workspaceCheckComplete, needsWorkspaceSetup, primaryWorkspace, router]);
 
   useEffect(() => {
-    if (!session || !supabase) return;
+    if (!session || !supabase || !workspaceCheckComplete || needsWorkspaceSetup || primaryWorkspace !== "study") return;
     let active = true;
     async function load() {
       const today = new Date();
@@ -93,7 +93,7 @@ export default function Home() {
     }
     load();
     return () => { active = false; };
-  }, [session]);
+  }, [session, workspaceCheckComplete, needsWorkspaceSetup, primaryWorkspace]);
 
   const todayText = useMemo(() => dateLabel.format(new Date()), []);
   
