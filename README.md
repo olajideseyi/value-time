@@ -17,7 +17,7 @@ Value Time is a multi-user academic and personal productivity workspace. It brin
 - Notes and learning resources linked to courses.
 - Personal data backup in JSON and calendar export in iCalendar (.ics) format. Calendar export is a one-way file export, not two-way Google Calendar synchronisation.
 - Installable PWA support, in-app notifications and browser notification handling while the app is active.
-- Separate scheduled Worker for email reminders, daily email briefings, recurring task generation, recurring timetable reminders and Web Push delivery.
+- Separate scheduled Worker for email reminders, daily email briefings, recurring task generation, recurring timetable reminders, Web Push delivery and authenticated project invitation emails.
 - Web Push registration and test controls in Settings. Reliable delivery while the app is closed requires the separate reminder Worker to be deployed and its VAPID settings configured.
 - Telegram delivery code remains optional and is intentionally deferred until account linking is implemented.
 
@@ -48,7 +48,7 @@ The repository includes the OpenNext Cloudflare adapter configuration. The produ
 - Deploy command: `npx @opennextjs/cloudflare deploy`
 - Root directory: repository root
 
-The application Worker needs the Supabase project URL and publishable key as public runtime/build variables.
+The application Worker needs the Supabase project URL and publishable key as public runtime/build variables. Set `NEXT_PUBLIC_REMINDER_WORKER_URL` to the reminder Worker URL so the Team workspace can call its invitation-email endpoint. The repository example uses `https://value-time-reminder-worker.olajideseyi7465.workers.dev`.
 
 ## Deploy the scheduled reminder Worker
 
@@ -74,7 +74,7 @@ Optional later:
 
 - `TELEGRAM_BOT_TOKEN` (Telegram is deferred)
 
-Web Push requires the browser to grant notification permission and save a subscription in Settings. The Worker encrypts push payloads and removes expired subscriptions. Email delivery requires a verified Resend sender. The main application Worker does not deploy this scheduled Worker automatically.
+Web Push requires the browser to grant notification permission and save a subscription in Settings. The Worker encrypts push payloads and removes expired subscriptions. Email delivery requires a verified Resend sender. The reminder Worker also exposes an authenticated `/invite-email` endpoint. It verifies the caller's Supabase session and project ownership before sending a project invitation through Resend. The app origin is allow-listed in the Worker source; update that list if you change the app's public domain. The main application Worker does not deploy this scheduled Worker automatically.
 
 ## Export and sync limitations
 
