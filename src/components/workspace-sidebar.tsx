@@ -23,7 +23,7 @@ const groups=[
   {href:"/focus",label:"Focus & insights",icon:Target},
   {href:"/planner",label:"Daily planner",icon:CalendarDays},
   {href:"/reminders",label:"Alarms & reminders",icon:AlarmClock}
- ]},,
+ ]},
  {label:"STUDY & LEARNING",items:[
   {href:"/courses",label:"Courses & learning",icon:BookOpen},
   {href:"/assignments",label:"Assignments",icon:ClipboardList},
