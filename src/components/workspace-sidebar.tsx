@@ -24,7 +24,8 @@ const groups=[
   {href:"/clients",label:"Clients & contacts",icon:Users},
   {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake},
   {href:"/team",label:"Team workspace",icon:UserPlus},
-  {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined}
+  {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined},
+  {href:"/workload",label:"Workload planning",icon:Clock3}
  ]}
 ];
 export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignOut}:Props){
