@@ -52,7 +52,7 @@ export default function TeamWorkspace(){
     const {data:{session}}=await supabase.auth.getSession();
     if(!session?.access_token)throw new Error("Your session expired. Please sign in again.");
     const workerUrl=process.env.NEXT_PUBLIC_REMINDER_WORKER_URL||"https://value-time-reminder-worker.olajideseyi7465.workers.dev";
-    const response=await fetch(workerUrl"/invite-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({invitationId:createdInvitation.id})});
+    const response=await fetch(workerUrl+"/invite-email",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({invitationId:createdInvitation.id})});
     const result=await response.json() as {sent?:boolean;alreadySent?:boolean;error?:string};
     if(!response.ok||!result.sent)throw new Error(result.error||"The invitation email could not be sent.");
     emailSent=true;
