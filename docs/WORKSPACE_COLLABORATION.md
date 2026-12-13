@@ -13,6 +13,10 @@
 - When a project owner assigns a task to another member, Value Time queues an in-app notification and, where configured and enabled, an email and background push notification. The reminder Worker validates the task, project owner and membership before queueing the notification. Repeated requests for the same assignment are deduplicated.
 - Project activity records project and task creation and updates.
 
+## Workload planning
+
+The Workload Planning page aggregates open tasks visible to the signed-in user across accessible projects. It groups work by assignee, shows overdue counts and estimated hours due in the next seven days, and provides project and assignee filters. Estimates are user-entered planning data, not measured time or a fixed capacity target.
+
 ## Reports
 
 The Reports & Insights page summarizes project status, task completion, overdue work, task priorities, client records, and meetings scheduled in the next seven days. The CSV export includes the current summary and project progress rows.
@@ -23,4 +27,4 @@ Collaboration tables use Row Level Security. Project membership is scoped to ind
 
 ## Current scope
 
-Teams are currently project-based. Organisation-wide teams, organisation-wide teams, advanced financial reporting, and cross-project workload planning remain future enhancements. Assignment notifications depend on deploying the updated reminder Worker; email and push delivery also depend on the user's preferences and the corresponding Worker configuration. Invitation email delivery depends on deploying the updated reminder Worker and configuring its existing Resend secrets.
+Teams are currently project-based. Organisation-wide teams, Organisation-wide teams and advanced financial reporting remain future enhancements. The Workload Planning page provides a cross-project view of open tasks, assignees, overdue work and estimated effort due in the next seven days. It uses project-level access and the task estimates entered by users; it does not assume a fixed capacity limit. Assignment notifications depend on deploying the updated reminder Worker; email and push delivery also depend on the user's preferences and the corresponding Worker configuration. Invitation email delivery depends on deploying the updated reminder Worker and configuring its existing Resend secrets.
