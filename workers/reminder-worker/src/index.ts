@@ -367,6 +367,54 @@ export default {async scheduled(_event:WorkerScheduledController,env:Env,ctx:Wor
  const corsHeaders={"Access-Control-Allow-Origin":corsOrigin,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Vary":"Origin","Cache-Control":"no-store"};
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:corsHeaders});
  const url=new URL(request.url);
+ if(request.method==="POST"&&url.pathname==="/task-assigned"){
+  if(!allowedOrigins.includes(origin))return Response.json({error:"Origin is not allowed."},{status:403,headers:corsHeaders});
+  try{
+   const authorization=request.headers.get("Authorization")||"";
+   if(!authorization.startsWith("Bearer "))return Response.json({error:"Sign in is required."},{status:401,headers:corsHeaders});
+   const token=authorization.slice(7),base=env.SUPABASE_URL.replace(/\/$/,"");
+   const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
+   const authResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+token}});
+   if(!authResponse.ok)return Response.json({error:"Your session could not be verified. Please sign in again."},{status:401,headers:corsHeaders});
+   const user=await authResponse.json() as {id:string;email?:string};
+   const body=await request.json() as {taskId?:string};
+   if(!body.taskId||!/^[0-9a-f-]{36}$/i.test(body.taskId))return Response.json({error:"A valid task is required."},{status:400,headers:corsHeaders});
+   const taskUrl=new URL(base+"/rest/v1/tasks");
+   taskUrl.searchParams.set("select","id,title,user_id,project_id,assigned_to,updated_at,priority,due_at");
+   taskUrl.searchParams.set("id","eq."+body.taskId);taskUrl.searchParams.set("user_id","eq."+user.id);taskUrl.searchParams.set("limit","1");
+   const taskResponse=await fetch(taskUrl,{headers});
+   if(!taskResponse.ok)throw new Error("Could not verify the task.");
+   const taskRows=await taskResponse.json() as {id:string;title:string;user_id:string;project_id:string|null;assigned_to:string|null;updated_at:string;priority:string;due_at:string|null}[];
+   const task=taskRows[0];
+   if(!task||!task.project_id||!task.assigned_to||task.assigned_to===user.id)return Response.json({queued:false,reason:"This task is not assigned to another project member."},{headers:corsHeaders});
+   const memberUrl=new URL(base+"/rest/v1/project_members");
+   memberUrl.searchParams.set("select","user_id,role,email");memberUrl.searchParams.set("project_id","eq."+task.project_id);memberUrl.searchParams.set("user_id","eq."+task.assigned_to);memberUrl.searchParams.set("limit","1");
+   const memberResponse=await fetch(memberUrl,{headers});
+   if(!memberResponse.ok)throw new Error("Could not verify the assigned team member.");
+   const members=await memberResponse.json() as {user_id:string;role:string;email:string}[];
+   if(!members[0]||!["admin","member"].includes(members[0].role))return Response.json({error:"The assignee is not an eligible project member."},{status:403,headers:corsHeaders});
+   const projectUrl=new URL(base+"/rest/v1/projects");projectUrl.searchParams.set("select","id,name");projectUrl.searchParams.set("id","eq."+task.project_id);projectUrl.searchParams.set("user_id","eq."+user.id);projectUrl.searchParams.set("limit","1");
+   const projectResponse=await fetch(projectUrl,{headers});if(!projectResponse.ok)throw new Error("Could not verify project ownership.");
+   const projects=await projectResponse.json() as {id:string;name:string}[];
+   if(!projects[0])return Response.json({error:"Only the project owner can notify an assignee."},{status:403,headers:corsHeaders});
+   const prefsUrl=new URL(base+"/rest/v1/user_preferences");prefsUrl.searchParams.set("select","email_notifications_enabled,push_enabled");prefsUrl.searchParams.set("user_id","eq."+task.assigned_to);prefsUrl.searchParams.set("limit","1");
+   const prefsResponse=await fetch(prefsUrl,{headers});const prefs=prefsResponse.ok?(await prefsResponse.json() as {email_notifications_enabled:boolean;push_enabled:boolean}[])[0]:undefined;
+   const channels:string[]=["in_app"];
+   if(prefs?.email_notifications_enabled!==false&&env.RESEND_API_KEY&&env.EMAIL_FROM)channels.push("email");
+   if(prefs?.push_enabled!==false&&env.VAPID_PUBLIC_KEY&&env.VAPID_PRIVATE_JWK&&env.VAPID_SUBJECT){
+    const pushUrl=new URL(base+"/rest/v1/push_subscriptions");pushUrl.searchParams.set("select","id");pushUrl.searchParams.set("user_id","eq."+task.assigned_to);pushUrl.searchParams.set("limit","1");
+    const pushResponse=await fetch(pushUrl,{headers});if(pushResponse.ok&&(await pushResponse.json() as unknown[]).length)channels.push("push");
+   }
+   const sourceKey="task-assigned:"+task.id+":"+task.assigned_to+":"+task.updated_at;
+   const dueAt=new Date().toISOString();
+   const message="You have been assigned to "+task.title+" in "+projects[0].name+"."+(task.due_at?" Due: "+new Date(task.due_at).toLocaleString("en-NG",{timeZone:"Africa/Lagos"})+".":"")+(task.priority?" Priority: "+task.priority+".":"")+" Open Team workspace to view the task.";
+   const reminders=channels.map(channel=>({user_id:task.assigned_to,target_type:"task",target_id:task.id,title:"A task has been assigned to you",message,channel,due_at:dueAt,status:"pending",source_key:sourceKey+":"+channel}));
+   const insertUrl=new URL(base+"/rest/v1/reminders");insertUrl.searchParams.set("on_conflict","user_id,source_key");
+   const inserted=await fetch(insertUrl,{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(reminders)});
+   if(!inserted.ok)throw new Error("Could not queue assignment notifications: "+(await inserted.text()).slice(0,300));
+   return Response.json({queued:true,channels},{headers:corsHeaders});
+  }catch(error){const message=error instanceof Error?error.message:"Assignment notification could not be queued.";return Response.json({error:message},{status:500,headers:corsHeaders});}
+ }
  if(request.method==="POST"&&url.pathname==="/invite-email"){
   if(!allowedOrigins.includes(origin))return Response.json({error:"Origin is not allowed."},{status:403,headers:corsHeaders});
   try{
