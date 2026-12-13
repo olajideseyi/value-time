@@ -37,7 +37,9 @@ Deno.serve(async (req: Request) => {
     const { data: events, error: eventError } = await admin.from("user_activity_events").select("id,user_id,event_name,route,created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(10000);
     if (eventError) throw eventError;
     const now = Date.now(), day = 86400000;
-    const registeredToday = users.filter((u) => new Date(u.created_at).toDateString() === new Date().toDateString()).length;
+    const localDay = (value: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+    const todayLocal = localDay(new Date());
+    const registeredToday = users.filter((u) => localDay(u.created_at) === todayLocal).length;
     const registeredWeek = users.filter((u) => now - new Date(u.created_at).getTime() < 7 * day).length;
     const registeredMonth = users.filter((u) => now - new Date(u.created_at).getTime() < 30 * day).length;
     const activeToday = new Set((events || []).filter((e) => now - new Date(e.created_at).getTime() < day).map((e) => e.user_id)).size;
@@ -55,8 +57,10 @@ Deno.serve(async (req: Request) => {
       return { date, active_users: dailyCounts.get(date)?.size || 0 };
     });
     const topFeatures = Array.from(routeCounts.entries()).map(([route, views]) => ({ route, views })).sort((a, b) => b.views - a.views).slice(0, 10);
+    const lastSeen = new Map<string, string>();
+    for (const event of events || []) if (!lastSeen.has(event.user_id)) lastSeen.set(event.user_id, event.created_at);
     const userRows = users.map((u) => ({
-      id: u.id, email: u.email || "", created_at: u.created_at, last_sign_in_at: u.last_sign_in_at,
+      id: u.id, email: u.email || "", created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, last_activity_at: lastSeen.get(u.id) || u.last_sign_in_at,
       confirmed_at: u.email_confirmed_at,
       workspaces: Array.isArray(u.user_metadata?.workspace_preferences) ? u.user_metadata.workspace_preferences : [],
       setup_complete: u.user_metadata?.workspace_setup_complete === true,
