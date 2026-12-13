@@ -47,7 +47,8 @@ Deno.serve(async (req: Request) => {
     const activeMonth = new Set((events || []).map((e) => e.user_id)).size;
     const routeCounts = new Map<string, number>(), actionCounts = new Map<string, number>(), dailyCounts = new Map<string, Set<string>>();
     for (const event of events || []) {
-      if (event.event_name === "page_view") routeCounts.set(event.route, (routeCounts.get(event.route) || 0) + 1);\n      if (event.event_name === "feature_action") actionCounts.set(event.route, (actionCounts.get(event.route) || 0) + 1);
+      if (event.event_name === "page_view") routeCounts.set(event.route, (routeCounts.get(event.route) || 0) + 1);
+      if (event.event_name === "feature_action") actionCounts.set(event.route, (actionCounts.get(event.route) || 0) + 1);
       const date = localDay(event.created_at);
       if (!dailyCounts.has(date)) dailyCounts.set(date, new Set());
       dailyCounts.get(date)!.add(event.user_id);
