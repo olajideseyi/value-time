@@ -7,6 +7,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
+function maskEmail(value: string) { const [local, domain] = value.split("@"); if (!local || !domain) return "Private account"; return local.length < 3 ? local[0] + "•••@" + domain : local.slice(0, 2) + "••••@" + domain; }
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
@@ -61,7 +62,7 @@ Deno.serve(async (req: Request) => {
     const lastSeen = new Map<string, string>();
     for (const event of events || []) if (!lastSeen.has(event.user_id)) lastSeen.set(event.user_id, event.created_at);
     const userRows = users.map((u) => ({
-      id: u.id, email: u.email || "", created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, last_activity_at: lastSeen.get(u.id) || u.last_sign_in_at,
+      id: u.id, masked_email: maskEmail(u.email || ""), created_at: u.created_at, last_sign_in_at: u.last_sign_in_at, last_activity_at: lastSeen.get(u.id) || u.last_sign_in_at,
       confirmed_at: u.email_confirmed_at,
       workspaces: Array.isArray(u.user_metadata?.workspace_preferences) ? u.user_metadata.workspace_preferences : [],
       setup_complete: u.user_metadata?.workspace_setup_complete === true,
@@ -71,12 +72,11 @@ Deno.serve(async (req: Request) => {
     if (auditError) throw auditError;
     const recentActivity = (events || []).slice(0, 30).map((e) => ({
       id: e.id, user_id: e.user_id, route: e.route, event_name: e.event_name, created_at: e.created_at,
-      email: users.find((u) => u.id === e.user_id)?.email || "Unknown account",
     }));
     return json({
       generated_at: new Date().toISOString(),
       stats: { total_users: users.length, registered_today: registeredToday, registered_7d: registeredWeek, registered_30d: registeredMonth, active_today: activeToday, active_7d: activeWeek, active_30d: activeMonth, tracked_events_30d: (events || []).length },
-      daily_active: dailyActive, top_features: topFeatures, users: userRows.slice(0, 500), recent_activity: recentActivity, audit_logs: (auditRows || []).map((row) => ({ ...row, actor_email: users.find((u) => u.id === row.actor_user_id)?.email || "Unknown admin", target_email: users.find((u) => u.id === row.target_user_id)?.email || "Unknown member" })),
+      daily_active: dailyActive, top_features: topFeatures, users: userRows.slice(0, 500), recent_activity: recentActivity, audit_logs: (auditRows || []).map((row) => ({ ...row, actor_label: "Super Admin", target_label: "Member · " + row.target_user_id.slice(0, 8) })),
     });
   } catch (error) {
     console.error("admin-analytics failed", error);
