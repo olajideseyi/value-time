@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useRouter} from "next/navigation";
-import {Activity,ArrowDownToLine,ArrowUpRight,BarChart3,CalendarDays,Clock3,Menu,RefreshCw,Search,ShieldCheck,Users,UserPlus,ChartNoAxesCombined} from "lucide-react";
+import {Activity,ArrowDownToLine,ArrowUpRight,BarChart3,CalendarDays,Clock3,Menu,RefreshCw,Search,ShieldCheck,Users,UserPlus,ChartNoAxesCombined,ShieldAlert,ShieldCheck as ShieldCheckIcon} from "lucide-react";
 import {WorkspaceSidebar} from "@/components/workspace-sidebar";
 import {supabase} from "@/lib/supabase";
 
@@ -27,7 +27,7 @@ export default function SuperAdminPage(){
  const [refreshing,setRefreshing]=useState(false);
  const [error,setError]=useState("");
  const [query,setQuery]=useState("");
- const [range,setRange]=useState<"7"|"30">("30");
+ const [range,setRange]=useState<"7"|"30">("30");\n const [accountAction,setAccountAction]=useState<string|null>(null);\n const [actionError,setActionError]=useState("");
  const load=useCallback(async()=>{
   if(!supabase){setError("Platform connection is unavailable.");setLoading(false);return;}
   setRefreshing(true);setError("");
@@ -44,6 +44,16 @@ export default function SuperAdminPage(){
  },[load,router]);
  const filteredUsers=useMemo(()=>data?.users.filter(user=>user.email.toLowerCase().includes(query.toLowerCase()))||[],[data,query]);
  const maxActive=Math.max(1,...(data?.daily_active.slice(range==="7"?-7:-30).map(item=>item.active_users)||[0]));
+ const manageAccount=async(user:{id:string;email:string;status:string},action:"suspend"|"restore")=>{
+  const reason=window.prompt(action==="suspend"?"Why are you suspending this account?":"Reason for restoring this account?","");
+  if(reason===null)return;
+  if(action==="suspend"&&!window.confirm("Suspend "+user.email+"? They will no longer be able to sign in."))return;
+  setAccountAction(user.id);setActionError("");
+  const {data:result,error:invokeError}=await supabase!.functions.invoke("admin-user-management",{body:{action,user_id:user.id,reason}});
+  setAccountAction(null);
+  if(invokeError||result?.error){setActionError(result?.error||invokeError?.message||"Account action failed.");return;}
+  await load();
+ };
  const exportUsers=()=>{
   if(!data)return;
   const rows=[["Email","Registered","Last sign in","Confirmed","Workspaces","Status"],...filteredUsers.map(user=>[user.email,user.created_at,user.last_sign_in_at||"",user.confirmed_at?"Yes":"No",user.workspaces.join("; "),user.status])];
@@ -68,7 +78,7 @@ export default function SuperAdminPage(){
     </section>
    </div>
    <section className="section-panel admin-members-panel"><div className="admin-panel-heading admin-members-heading"><div><span className="eyebrow muted">MEMBER MANAGEMENT</span><h2>Registered members</h2><p>Account registration, sign-in activity and selected workspaces.</p></div><label className="admin-search"><Search size={15}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search email address"/></label></div>
-    <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>MEMBER</th><th>REGISTERED</th><th>LAST ACTIVITY</th><th>EMAIL</th><th>WORKSPACES</th><th>STATUS</th></tr></thead><tbody>{filteredUsers.map(user=><tr key={user.id}><td><strong>{user.email}</strong><small>{user.id.slice(0,8)}…</small></td><td>{date(user.created_at)}</td><td>{date(user.last_activity_at)}</td><td><span className={user.confirmed_at?"admin-confirmed":"admin-unconfirmed"}>{user.confirmed_at?"Confirmed":"Pending"}</span></td><td><div className="admin-workspace-tags">{user.workspaces.length?user.workspaces.map(workspace=><span key={workspace}>{workspace}</span>):<span>Not selected</span>}</div></td><td><span className={"admin-status "+user.status}>{user.status}</span></td></tr>)}</tbody></table>{!filteredUsers.length&&<div className="admin-empty">No members match your search.</div>}</div><div className="admin-table-footer">Showing {filteredUsers.length} of {data.users.length} accounts. Last activity uses tracked page visits, falling back to last sign-in when no recent visit is recorded. Member list currently displays up to 500 newest accounts.</div>
+    {actionError&&<div className="admin-error">{actionError}<button onClick={()=>setActionError("")}>Dismiss</button></div>}<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>MEMBER</th><th>REGISTERED</th><th>LAST ACTIVITY</th><th>EMAIL</th><th>WORKSPACES</th><th>STATUS</th><th>ACCOUNT ACTION</th></tr></thead><tbody>{filteredUsers.map(user=><tr key={user.id}><td><strong>{user.email}</strong><small>{user.id.slice(0,8)}…</small></td><td>{date(user.created_at)}</td><td>{date(user.last_activity_at)}</td><td><span className={user.confirmed_at?"admin-confirmed":"admin-unconfirmed"}>{user.confirmed_at?"Confirmed":"Pending"}</span></td><td><div className="admin-workspace-tags">{user.workspaces.length?user.workspaces.map(workspace=><span key={workspace}>{workspace}</span>):<span>Not selected</span>}</div></td><td><span className={"admin-status "+user.status}>{user.status}</span></td><td>{user.status==="suspended"?<button className="admin-account-action restore" disabled={accountAction===user.id} onClick={()=>void manageAccount(user,"restore")}><ShieldCheckIcon size={13}/> Restore</button>:<button className="admin-account-action suspend" disabled={accountAction===user.id} onClick={()=>void manageAccount(user,"suspend")}><ShieldAlert size={13}/> Suspend</button>}</td></tr>)}</tbody></table>{!filteredUsers.length&&<div className="admin-empty">No members match your search.</div>}</div><div className="admin-table-footer">Showing {filteredUsers.length} of {data.users.length} accounts. Last activity uses tracked page visits, falling back to last sign-in when no recent visit is recorded. Member list currently displays up to 500 newest accounts.</div>
    </section>
    <section className="section-panel admin-activity-panel"><div className="admin-panel-heading"><div><span className="eyebrow muted">LIVE PRODUCT SIGNALS</span><h2>Recent member activity</h2><p>Recent pages visited by signed-in members.</p></div></div>{data.recent_activity.length?data.recent_activity.slice(0,12).map(item=><div className="admin-activity-row" key={item.id}><span className="admin-activity-icon"><Activity size={15}/></span><span><strong>{item.email}</strong><small>{item.event_name==="feature_action"?"Successful action · ":"Visited · "}{labels[item.route]||item.route}</small></span><time>{time(item.created_at)}</time></div>):<div className="admin-empty">No member activity has been recorded yet.</div>}</section>
   </>}
