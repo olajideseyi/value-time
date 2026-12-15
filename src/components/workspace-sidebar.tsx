@@ -15,8 +15,7 @@ const groups=[
   {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake},
   {href:"/team",label:"Team workspace",icon:UserPlus},
   {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined},
-  {href:"/workload",label:"Workload planning",icon:Clock3},
-  {href:"/recorder",label:"Recorder & meetings",icon:Video}
+  {href:"/workload",label:"Workload planning",icon:Clock3}
  ]},
  {label:"PLAN & ORGANISE",items:[
   {href:"/timetable",label:"Calendar & schedule",icon:CalendarDays},
@@ -24,6 +23,9 @@ const groups=[
   {href:"/focus",label:"Focus & insights",icon:Target},
   {href:"/planner",label:"Daily planner",icon:CalendarDays},
   {href:"/reminders",label:"Alarms & reminders",icon:AlarmClock}
+ ]},
+ {label:"RECORD & REVIEW",items:[
+  {href:"/recorder",label:"Recorder & meetings",icon:Video}
  ]},
  {label:"STUDY & LEARNING",items:[
   {href:"/courses",label:"Courses & learning",icon:BookOpen},
@@ -50,7 +52,7 @@ export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignO
    <nav className="side-nav" aria-label="Main navigation">
     <Link className={"nav-link"+(active("/")?" active":"")} href="/" onClick={onClose}><LayoutDashboard size={18}/> Overview</Link>
     {isSuperAdmin&&<Link className={"nav-link"+(active("/super-admin")?" active":"")} href="/super-admin" onClick={onClose}><ChartNoAxesCombined size={18}/> Super Admin</Link>}
-    {groups.filter(group=>group.label==="PLAN & ORGANISE"||(group.label==="STUDY & LEARNING"&&showStudy)||(group.label==="WORK & BUSINESS"&&showWork)).map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
+    {groups.filter(group=>group.label==="PLAN & ORGANISE"||group.label==="RECORD & REVIEW"||(group.label==="STUDY & LEARNING"&&showStudy)||(group.label==="WORK & BUSINESS"&&showWork)).map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
    </nav>
    <div className="sidebar-bottom">
     <Link className={"nav-link"+(active("/workspace-settings")?" active":"")} href="/workspace-settings" onClick={onClose}><SlidersHorizontal size={18}/> My workspaces</Link><a className={"nav-link settings-link"+(active("/settings")?" active":"")} href="/settings" onClick={onClose}><Settings2 size={18}/> Settings</a>
