@@ -1,50 +1,61 @@
 # Universal Recorder — Phase 2 Implementation
 
 Date: 2026-12-15
-Status: Browser recorder foundation and private metadata schema committed; cloud media transport and device validation remain pending.
-Branch: feat/universal-recorder-phase-1
-Pull request: https://github.com/olajideseyi/value-time/pull/3
+Status: Browser recorder and production metadata foundation are in place. Private R2 media transport and device validation remain pending.
 
-## Delivered in this increment
+## Delivered
 
 - Authenticated `/recorder` workspace using the existing Value Time shell and workspace sidebar.
-- Recorder navigation entry in a shared Record & Review group, visible across workspace types.
-- Desktop/browser screen capture using `navigator.mediaDevices.getDisplayMedia()` and `MediaRecorder` when available.
-- User-initiated browser permission, screen share selection, bitrate profiles (economy, standard, high), pause/resume/stop, and capture audio-track availability messaging.
-- Local-first recording persistence in IndexedDB.
-- Local media import for phone-native screen recordings and other video/audio files.
-- Library search, playback preview, rename, download and delete.
-- Responsive layout for desktop and mobile screens.
-- Browser storage usage estimate where the browser exposes it.
-- Added a dedicated `public.recordings` metadata migration for private Cloudflare R2 objects. The migration includes per-user row-level security, user-prefixed object keys, file type/size validation, expiry metadata, and ownership indexes.
-- Existing `alarm-audio` and `assignment-submissions` buckets and policies remain unchanged.
+- Recorder navigation in the shared Record & Review group across workspace types.
+- Desktop/browser screen capture with `getDisplayMedia()` and `MediaRecorder` where supported.
+- User-initiated screen selection, bitrate profiles (economy, standard, high), pause/resume/stop, and audio-track availability messaging.
+- Local-first persistence in IndexedDB.
+- Import of phone-native screen recordings and other audio/video files.
+- Library search, playback preview, rename, download, and delete.
+- Responsive layout and browser storage estimate where supported.
+- Private recording metadata schema with per-user RLS, owner-prefixed object keys, MIME/size constraints, expiry metadata, and indexes.
 
-## Cloud storage architecture
+## Production database status
+
+The `public.recordings` table and its four owner-only RLS policies were applied directly to the verified Value Time Supabase production project (`emcspruiboxkixcyokka`) on 2026-12-15 and subsequently rechecked. The migration SQL is also committed in `supabase/migrations/20261215090000_value_time_private_recordings_metadata.sql`.
+
+The direct SQL application is confirmed. The Supabase migration-history ledger was not independently reconciled, so do not assume the CLI migration history reflects this direct application yet. Existing `alarm-audio` and `assignment-submissions` buckets and policies were left unchanged.
+
+## Private cloud storage architecture
 
 - Recording bytes belong in a private Cloudflare R2 bucket; Postgres stores metadata only.
-- Every object key is namespaced under the authenticated user's UUID.
-- The app must authenticate every upload, download, and delete request; no public recording URLs.
-- The metadata migration is committed to this branch but has **not** been applied to the live Supabase database.
-- R2 bucket provisioning, private upload/download transport, resumable transfer support, quota enforcement, and cleanup jobs are not yet connected.
-- Do not remove a local recording until the cloud object and metadata have both been verified.
+- Object keys must be namespaced under the authenticated user's UUID.
+- Every upload, download, and delete request must authenticate the user and enforce ownership on the server.
+- No public bucket or public media URL is permitted.
+- Do not remove a local recording until the cloud object and its metadata have both been verified.
+- Use resumable/multipart transfer for large recordings; do not load multi-gigabyte media fully into application memory.
+- Keep R2 credentials and privileged Supabase credentials server-side only.
 
-## Current limitations (intentional)
+## Current limitations
 
-- This increment does not yet upload media to cloud storage or synchronise across devices.
+- The current Recorder is local-first; cloud upload, cloud playback, cross-device sync, and cloud deletion are not connected.
+- No R2 bucket has yet been provisioned or bound to the Value Time Worker.
 - Mobile browser capture is not assumed. On mobile, users can import a file made with the device's native screen recorder.
-- Captured audio depends on the selected source, browser and operating system. The app reports whether an audio track was returned; it does not promise system audio or microphone capture in every environment.
+- Captured audio depends on the selected source, browser, and operating system. The app reports whether an audio track was returned; it does not promise system audio or microphone capture in every environment.
 - The current global Permissions-Policy blocks microphone access. This implementation does not request microphone access and does not weaken that policy.
-- Local IndexedDB data may be removed if the user clears browser data or the browser evicts site storage. Users should download important recordings until cloud backup exists.
+- IndexedDB data may be removed if the user clears browser data or the browser evicts site storage. Users should download important recordings until cloud backup exists.
 - Bitrate presets are target encoder settings, not guaranteed resolutions or exact output sizes.
 - Long recordings and large imports need real-device/browser quota and memory testing.
 
-## Remaining engineering tasks
+## Infrastructure required before cloud transport can be enabled
 
-1. Confirm the Cloudflare R2 bucket name, region/account setup, and desired maximum upload size.
-2. Implement authenticated private R2 upload/download/delete routes with resumable transfers and server-side ownership checks.
-3. Apply and verify the recordings metadata migration against the verified Value Time Supabase project.
-4. Add per-user storage quotas, usage reporting, optional retention/expiry cleanup, and upload retry/resume UI.
-5. Validate Chrome/Edge/Firefox/Safari desktop capture and actual audio tracks.
-6. Validate phone file import and playback on Android and iPhone/iPad.
-7. Build native Android MediaProjection capture and evaluate iOS native/browser capture based on tested OS versions.
-8. Only after checks and review, merge and deploy through the normal Value Time release process.
+1. Provision a private R2 bucket in the Cloudflare account that owns the `value-time` Worker.
+2. Confirm the exact bucket name and configure a Worker R2 binding (for example, binding name `RECORDINGS_BUCKET`). The binding must target the real bucket; do not deploy a guessed bucket name.
+3. Confirm the production Worker deployment path and required Cloudflare API permissions. The repository currently contains a validation workflow, not a dedicated Cloudflare deployment workflow.
+4. Implement authenticated server routes using the existing Supabase user session, validate content type and size, enforce per-user quotas, and store only opaque owner-prefixed object keys.
+5. Implement resumable upload, private playback/download, and deletion with compensation/retry handling so metadata and R2 objects cannot silently drift.
+6. Add retention/expiry cleanup only after retention defaults and user controls are defined.
+7. Verify with two separate user accounts that one user cannot list, read, overwrite, or delete another user's recording.
+
+## Remaining validation
+
+1. Test desktop capture in current Chrome, Edge, Firefox, and Safari versions, including actual audio-track behavior.
+2. Test phone file import and playback on Android and iPhone/iPad.
+3. Test large-file uploads, interrupted transfers, retry/resume, quota limits, and cleanup.
+4. Evaluate native Android MediaProjection and iOS ReplayKit only as separate native-app work; a PWA cannot be assumed to capture other mobile apps or record in the background.
+5. Merge and deploy cloud transport only after infrastructure, security checks, and device validation pass.
