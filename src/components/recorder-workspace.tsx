@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowDownToLine, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
+import { AlertCircle, ArrowDownToLine, Cloud, CloudDownload, CloudUpload, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "import"; };
 type RecorderStatus = "idle" | "requesting" | "recording" | "paused" | "saving" | "error";
