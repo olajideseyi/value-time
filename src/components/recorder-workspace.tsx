@@ -134,6 +134,41 @@ export function RecorderWorkspace() {
     } catch {setMessage("The file could not be saved. It may be too large for the available browser storage.");setStatus("error");}
     if(fileInputRef.current)fileInputRef.current.value="";
   };
+  const backupToCloud=async(item:SavedRecording)=>{
+    if(!supabase){setCloudError("Cloud backup is not configured.");return;}
+    if(item.size>50*1024*1024){setCloudError("This file exceeds the 50 MB free-plan upload limit. Keep it on this device for now.");return;}
+    setUploadingId(item.id);setCloudError("");let objectKey="";
+    try{
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError||!authData.user)throw new Error("Your session has expired. Sign in again.");
+      const extension=item.name.match(/\\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase()||(item.mimeType.includes("mp4")?"mp4":"webm");
+      objectKey=authData.user.id+"/"+item.id+"."+extension;
+      let uploadError:Error|null=null;
+      for(let attempt=0;attempt<3;attempt++){
+        const result=await supabase.storage.from("recordings").upload(objectKey,item.blob,{contentType:item.mimeType||"application/octet-stream",cacheControl:"3600",upsert:false});
+        if(!result.error){uploadError=null;break;} uploadError=result.error;
+        if(attempt<2)await new Promise(resolve=>window.setTimeout(resolve,1000*(attempt+1)));
+      }
+      if(uploadError)throw uploadError;
+      const {error:metadataError}=await supabase.from("recordings").insert({user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,source:item.source,status:"ready"});
+      if(metadataError){await supabase.storage.from("recordings").remove([objectKey]);throw metadataError;}
+      await refresh();setMessage("Cloud backup completed. This recording is now available on your other signed-in devices.");
+    }catch(error){setCloudError(error instanceof Error?error.message:"Cloud backup failed. Your local recording is safe.");}
+    finally{setUploadingId(null);}
+  };
+  const downloadCloud=async(item:CloudRecording)=>{
+    if(!supabase)return;const {data,error}=await supabase.storage.from("recordings").download(item.object_key);
+    if(error||!data){setCloudError(error?.message||"Cloud download failed.");return;}
+    const url=URL.createObjectURL(data);const a=document.createElement("a");a.href=url;a.download=item.title||"value-time-recording";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  const deleteCloud=async(item:CloudRecording)=>{
+    if(!supabase||!window.confirm("Delete this cloud recording? It will no longer be available on any device."))return;
+    const {error:storageError}=await supabase.storage.from("recordings").remove([item.object_key]);
+    if(storageError){setCloudError(storageError.message);return;}
+    const {error:rowError}=await supabase.from("recordings").delete().eq("id",item.id);
+    if(rowError){setCloudError("The file was removed, but its library entry could not be updated. Refresh the library.");return;}
+    await refresh();
+  };
   const download=(item:SavedRecording)=>{const url=URL.createObjectURL(item.blob);const a=document.createElement("a");a.href=url;a.download=item.name.replace(/[^a-z0-9._-]+/gi,"-")||"value-time-recording";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);};
   const remove=async(item:SavedRecording)=>{if(!window.confirm("Delete this local recording from this device? This cannot be undone."))return;await deleteRecording(item.id);await refresh();};
   const rename=async(item:SavedRecording)=>{const next=renameValue.trim();if(!next)return;const updated={...item,name:next};await saveRecording(updated);setRenaming(null);await refresh();};
