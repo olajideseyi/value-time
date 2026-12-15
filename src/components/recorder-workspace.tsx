@@ -141,7 +141,7 @@ export function RecorderWorkspace() {
     try{
       const {data:authData,error:authError}=await supabase.auth.getUser();
       if(authError||!authData.user)throw new Error("Your session has expired. Sign in again.");
-      const extension=item.name.match(/\\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase()||(item.mimeType.includes("mp4")?"mp4":"webm");
+      const extension=item.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase()||(item.mimeType.includes("mp4")?"mp4":"webm");
       objectKey=authData.user.id+"/"+item.id+"."+extension;
       let uploadError:Error|null=null;
       for(let attempt=0;attempt<3;attempt++){
