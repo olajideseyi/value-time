@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowDownToLine, Cloud, CloudDownload, CloudUpload, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseUrl, supabasePublishableKey } from "@/lib/supabase";
 import { Upload } from "tus-js-client";
 
 type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "import"; };
@@ -149,7 +149,7 @@ export function RecorderWorkspace() {
       objectKey=authData.user.id+"/"+item.id+"."+extension;
       const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
       if(sessionError||!sessionData.session?.access_token)throw new Error("Your session expired. Sign in again before backing up.");
-      const endpoint=new URL(supabase.supabaseUrl);
+      const endpoint=new URL(supabaseUrl);
       endpoint.hostname=endpoint.hostname.replace(".supabase.co",".storage.supabase.co");
       endpoint.pathname="/storage/v1/upload/resumable";
       const uploadFile=new File([item.blob],item.name,{type:item.mimeType||"application/octet-stream"});
@@ -157,7 +157,7 @@ export function RecorderWorkspace() {
         const upload=new Upload(uploadFile,{
           endpoint:endpoint.toString(),
           retryDelays:[0,3000,5000,10000,20000],
-          headers:{authorization:"Bearer "+sessionData.session!.access_token,apikey:supabase.supabaseKey,"x-upsert":"true"},
+          headers:{authorization:"Bearer "+sessionData.session!.access_token,apikey:supabasePublishableKey,"x-upsert":"true"},
           uploadDataDuringCreation:true,
           removeFingerprintOnSuccess:true,
           chunkSize:6*1024*1024,
