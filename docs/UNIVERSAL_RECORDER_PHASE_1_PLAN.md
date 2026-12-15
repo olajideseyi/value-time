@@ -136,3 +136,53 @@ Show estimated storage before recording, actual size after recording, and warnin
 - Cloudflare R2 pricing change announced 2026-12-08: https://developers.cloudflare.com/changelog/post/2026-12-08-r2-pricing-update/
 
 Research note: iOS browser support has changed recently. Older compatibility pages may still report Safari on iOS as unsupported; Safari 27 was released September 14, 2026 and current browser compatibility data records iOS Safari 27 support for screen capture. Audio capture remains browser/source dependent and must be tested, not assumed.
+
+
+## Follow-up infrastructure audit (2026-12-15)
+
+### Supabase Storage inventory
+
+Read-only inspection of storage.buckets found exactly two existing buckets:
+- alarm-audio: private; 5 MiB max; audio-only MIME allowlist.
+- assignment-submissions: private; 20 MiB max; document and image MIME allowlist.
+
+The existing storage.objects policies scope authenticated SELECT, INSERT, UPDATE (where present) and DELETE operations to the first path segment matching auth.uid(). The assignment bucket has SELECT, INSERT, UPDATE and DELETE policies. The alarm-audio bucket has SELECT, INSERT and DELETE policies. Neither bucket is appropriate for large video recordings; do not change or repurpose them.
+
+Supabase Storage documentation confirms private buckets require RLS for download and upload operations, and public buckets allow anyone with an object URL to retrieve content. Keep recorder media private and create separate narrowly scoped storage access controls only during an approved implementation migration.
+
+### Existing database inventory
+
+- The public schema currently contains 26 application tables (including profiles, schedules, assignments, meetings, projects, tasks, notifications, usage events and admin audit logs).
+- All 26 inspected public tables have row-level security enabled.
+- No recorder-specific table was found in the inspected application schema.
+- Existing user activity analytics and admin audit foundations can be extended for privacy-safe recorder adoption and service health metrics, without logging recording content.
+
+### Security advisor
+
+The Supabase security checks returned no critical issues. One warning remains: leaked-password protection is disabled. This is an existing account-security setting, unrelated to Recorder. It should be reviewed and enabled by the project owner in Supabase Auth settings; it was not changed during this audit.
+
+### Cloudflare R2 status
+
+- Repository search did not find an existing R2 integration in the default branch.
+- No connected Cloudflare account-management tool is available in this environment, so R2 account enablement, bucket inventory, billing subscription date and account-specific limits could not be verified.
+- Current Cloudflare documentation (checked 2026-12-15) lists the Standard free allowance as 10 GB-month, 1 million Class A requests and 10 million Class B requests monthly, with free internet egress. Standard storage pricing changes from $0.015 to $0.0185/GB-month for new pay-as-you-go subscriptions starting 2027-01-01, and existing subscriptions starting 2027-03-15. Recheck account-specific pricing before enabling or creating a bucket.
+
+### PWA baseline
+
+The existing manifest supports standalone installation but its description still reads "Personal productivity and academic automation". When the broader Value Time product copy is next updated, align the PWA description with the general-purpose platform. This is a product polish item, not a blocker for recorder architecture.
+
+### Permissions-Policy finding
+
+The current Next.js global response header explicitly sets camera=(), microphone=(), geolocation=(). The recorder will need a carefully scoped policy for microphone capture (and camera only if a future user-facing feature requires it). Do not globally enable camera/microphone without assessing route and browser behaviour. A narrowly scoped policy must be tested with the capture page before release.
+
+## Phase 1 exit assessment
+
+Architecture, repository baseline, Supabase database inventory, storage bucket inventory, storage RLS policy inventory, current security advisor status and known platform constraints are now documented.
+
+Still unverified and therefore not claimed as complete:
+- R2 account activation and account-specific billing settings.
+- Real-device capture compatibility across target Android, iOS/iPadOS, Windows and macOS versions.
+- Final minimum OS/browser versions and app distribution method.
+- Production upload, retention, quota and maximum duration limits.
+
+No production schema, bucket, secret, permissions policy, or deployment was changed during this audit.
