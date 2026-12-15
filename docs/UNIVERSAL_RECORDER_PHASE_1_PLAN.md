@@ -186,3 +186,31 @@ Still unverified and therefore not claimed as complete:
 - Production upload, retention, quota and maximum duration limits.
 
 No production schema, bucket, secret, permissions policy, or deployment was changed during this audit.
+
+
+## Final Phase 1 verification pass (2026-12-15)
+
+### Database and storage re-check
+
+- A fresh read-only count reports 27 public application tables; all 27 have RLS enabled and zero public tables were found with RLS disabled.
+- A fresh search found no existing public table with a recorder-related name.
+- The two existing private buckets remain alarm-audio (5 MiB limit) and assignment-submissions (20 MiB limit). They must remain separate from recorder media.
+- Existing storage.objects policies are scoped to authenticated users and user-owned object paths for these buckets. The recorder should use its own private storage location and explicit ownership policy rather than broadening these existing policies.
+
+### Current Supabase advisor findings
+
+The current advisor run completed its security, performance and health checks. It reported no critical finding in the returned results. Warnings include:
+- Leaked-password protection is disabled in Supabase Auth. This is an existing project-level security setting; it is not a recorder blocker and was not changed.
+- Five RLS policy performance findings involving project_invitations, project_members, projects and user_activity_events, where auth functions are evaluated per row.
+- Nine multiple-permissive-policy performance findings involving project_invitations, project_members, projects and tasks.
+These are pre-existing application findings and should be handled in a separate, carefully tested maintenance task, not silently altered as part of Recorder Phase 1.
+
+### Cloudflare account verification limitation
+
+No Cloudflare account-management or R2 management connector is available in this session. Therefore R2 activation, existing buckets, account-specific billing and limits remain unverified. No R2 bucket was created and no Cloudflare settings were changed.
+
+### Phase 1 closure decision
+
+The architecture, platform capture strategy, repository baseline, database table/RLS inventory, Supabase Storage inventory and advisor findings are documented. No production schema, storage bucket, secret, Permissions-Policy, or deployment was changed.
+
+Phase 1 planning and audit work is complete. Phase 2 can begin on the existing feature branch after the product owner confirms the minimum supported Android/iOS versions and whether the first mobile release should be a private beta or public app-store release. Real-device capture testing remains a Phase 2 validation requirement, not a claim of completed testing.
