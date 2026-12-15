@@ -147,7 +147,7 @@ export function RecorderWorkspace() {
       objectKey=authData.user.id+"/"+item.id+"."+extension;
       let uploadError:Error|null=null;
       for(let attempt=0;attempt<3;attempt++){
-        const result=await supabase.storage.from("recordings").upload(objectKey,item.blob,{contentType:item.mimeType||"application/octet-stream",cacheControl:"3600",upsert:false});
+        const result=await supabase.storage.from("recordings").upload(objectKey,item.blob,{contentType:item.mimeType||"application/octet-stream",cacheControl:"3600",upsert:true});
         if(!result.error){uploadError=null;break;} uploadError=result.error;
         if(attempt<2)await new Promise(resolve=>window.setTimeout(resolve,1000*(attempt+1)));
       }
