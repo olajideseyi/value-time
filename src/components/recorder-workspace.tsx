@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 
 type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "import"; };
 type RecorderStatus = "idle" | "requesting" | "recording" | "paused" | "saving" | "error";
+type CloudRecording = { id: string; title: string; object_key: string; mime_type: string; file_size_bytes: number; duration_seconds: number; source: "screen" | "import"; created_at: string; };
 const DB_NAME = "value-time-recorder";
 const STORE = "recordings";
 
@@ -47,6 +48,9 @@ export function RecorderWorkspace() {
   const [status,setStatus] = useState<RecorderStatus>("idle");
   const [message,setMessage] = useState("");
   const [recordings,setRecordings] = useState<SavedRecording[]>([]);
+  const [cloudRecordings,setCloudRecordings] = useState<CloudRecording[]>([]);
+  const [cloudError,setCloudError] = useState("");
+  const [uploadingId,setUploadingId] = useState<string|null>(null);
   const [quality,setQuality] = useState<"economy"|"standard"|"high">("standard");
   const [elapsed,setElapsed] = useState(0);
   const [audioAvailable,setAudioAvailable] = useState<boolean|null>(null);
@@ -64,6 +68,15 @@ export function RecorderWorkspace() {
 
   const refresh = useCallback(async () => {
     try { setRecordings(await readRecordings()); } catch { setMessage("Local recording storage could not be opened in this browser."); }
+    if (supabase) {
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) throw new Error("Sign in again to access cloud recordings.");
+        const { data, error } = await supabase.from("recordings").select("id,title,object_key,mime_type,file_size_bytes,duration_seconds,source,created_at").eq("storage_provider","supabase_storage").eq("status","ready").order("created_at",{ascending:false});
+        if (error) throw error;
+        setCloudRecordings((data || []) as CloudRecording[]); setCloudError("");
+      } catch (error) { setCloudError(error instanceof Error ? error.message : "Cloud library could not be loaded."); }
+    }
     try { if (navigator.storage?.estimate) { const estimate=await navigator.storage.estimate(); setStorageEstimate({usage:estimate.usage,quota:estimate.quota}); } } catch {}
   },[]);
   useEffect(()=>{ void refresh(); },[refresh]);
