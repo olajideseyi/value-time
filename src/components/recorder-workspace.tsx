@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowDownToLine, CheckCircle2, Clock3, FileVideo, FolderOpen, HardDrive, MonitorUp, Pause, Play, Radio, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
+import { AlertCircle, ArrowDownToLine, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
 
 type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "import"; };
 type RecorderStatus = "idle" | "requesting" | "recording" | "paused" | "saving" | "error";
@@ -43,7 +43,6 @@ export function RecorderWorkspace() {
   const [quality,setQuality] = useState<"economy"|"standard"|"high">("standard");
   const [elapsed,setElapsed] = useState(0);
   const [audioAvailable,setAudioAvailable] = useState<boolean|null>(null);
-  const [activeAudio,setActiveAudio] = useState(false);
   const [storageEstimate,setStorageEstimate] = useState<{usage?:number;quota?:number}>({});
   const [search,setSearch] = useState("");
   const [renaming,setRenaming] = useState<string|null>(null);
@@ -68,13 +67,13 @@ export function RecorderWorkspace() {
   },[status]);
 
   const startRecording = async () => {
-    setMessage(""); setStatus("requesting"); setAudioAvailable(null); setActiveAudio(false); chunksRef.current=[];
+    setMessage(""); setStatus("requesting"); setAudioAvailable(null); chunksRef.current=[];
     try {
       if(!canCapture) throw new Error("Screen recording is not supported in this browser. You can still import a recording from your device.");
       const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:30}},audio:true});
       streamRef.current=stream;
       const audioTracks=stream.getAudioTracks();
-      setAudioAvailable(audioTracks.length>0); setActiveAudio(audioTracks.length>0);
+      setAudioAvailable(audioTracks.length>0);
       const mimeCandidates=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
       const mimeType=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type))||"";
       const bitrates={economy:650000,standard:1400000,high:2600000};
@@ -127,7 +126,7 @@ export function RecorderWorkspace() {
       <div className="recorder-hero-copy"><span className="recorder-live-label"><i/> LOCAL-FIRST RECORDING</span><h2>Keep the important<br/><em>moments.</em></h2><p>Start a screen recording on supported desktop browsers, or bring in a recording made with your phone's built-in screen recorder.</p><div className="recorder-hero-actions"><button className="recorder-primary" onClick={startRecording} disabled={status==="recording"||status==="paused"||status==="requesting"||status==="saving"}><ScreenShare size={17}/>{status==="requesting"?"Requesting permission…":"Start screen recording"}</button><button className="recorder-secondary" onClick={()=>fileInputRef.current?.click()}><FolderOpen size={17}/> Import recording</button><input ref={fileInputRef} type="file" accept="video/*,audio/*" multiple hidden onChange={e=>void importFiles(e.target.files)}/></div><small>Screen sharing requires a supported browser, a secure connection and your permission each time.</small></div>
       <div className="recorder-visual"><div className="recorder-visual-screen"><div className="recorder-screen-top"><span/><span/><span/><b>VALUE TIME · RECORDER</b></div><div className="recorder-screen-center"><div className="recorder-screen-icon"><Video size={29}/></div><strong>{status==="recording"?"Recording in progress":status==="paused"?"Recording paused":"Ready when you are"}</strong><span>{status==="recording"||status==="paused"?formatDuration(elapsed):"Your next session starts here"}</span></div><div className="recorder-screen-bottom"><i className={status==="recording"?"is-recording":""}/>{status==="recording"?"REC":status==="paused"?"PAUSED":"READY"}<span>LOCAL SESSION</span></div></div><div className="recorder-floating-chip"><HardDrive size={15}/> Saved locally first</div></div>
     </section>
-    {(status==="recording"||status==="paused"||status==="saving")&&<section className="recorder-control-panel"><div className="recorder-control-status"><span className={status==="recording"?"recording-dot":""}/><div><strong>{status==="recording"?"Recording your screen":status==="paused"?"Recording paused":"Saving recording"}</strong><small>{status==="saving"?"Writing the recording to this device…":"Keep this tab open until you stop and save."}</small></div></div><strong className="recorder-timer">{formatDuration(elapsed)}</strong><div className="recorder-controls">{status==="recording"?<button onClick={pauseRecording}><Pause size={16}/> Pause</button>:status==="paused"?<button onClick={resumeRecording}><Play size={16}/> Resume</button>:null}{status!=="saving"&&<button className="stop" onClick={stopRecording}><Square size={15}/> Stop &amp; save</button>}</div></section>}
+    {(status==="recording"||status==="paused"||status==="saving")&&<section className="recorder-control-panel"><div className="recorder-control-status"><span className={status==="recording"?"recording-dot":""}/><div><strong>{status==="recording"?"Recording your screen":status==="paused"?"Recording paused":"Saving recording"}</strong><small>{status==="saving"?"Writing the recording to this device…":audioAvailable===true?"A shareable audio track was detected.":audioAvailable===false?"No shareable audio track was provided by the browser.":"Keep this tab open until you stop and save."}</small></div></div><strong className="recorder-timer">{formatDuration(elapsed)}</strong><div className="recorder-controls">{status==="recording"?<button onClick={pauseRecording}><Pause size={16}/> Pause</button>:status==="paused"?<button onClick={resumeRecording}><Play size={16}/> Resume</button>:null}{status!=="saving"&&<button className="stop" onClick={stopRecording}><Square size={15}/> Stop &amp; save</button>}</div></section>}
     {message&&<div className={"recorder-message "+(status==="error"?"error":"")}><AlertCircle size={17}/><span>{message}</span><button onClick={()=>setMessage("")} aria-label="Dismiss message">×</button></div>}
     <div className="recorder-section-title"><div><span className="eyebrow muted">CAPTURE SETTINGS</span><h2>Recording quality</h2></div><span className="recorder-setting-note">Changes apply to your next recording</span></div>
     <section className="recorder-quality-grid">
