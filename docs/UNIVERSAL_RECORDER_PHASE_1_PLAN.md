@@ -32,17 +32,19 @@ The recorder is a general Value Time module, not a student-only feature. It must
 - Desktop browser recording may use getDisplayMedia and MediaRecorder where the browser supports the requested capture source and audio tracks.
 - Before starting, inspect returned media tracks and clearly show what will and will not be captured.
 - Require a user gesture and explicit browser permission. Do not promise capture of every meeting app's internal audio.
-- Mobile web uses a guided native-screen-recording/import workflow where direct capture is unavailable.
+- Android mobile browsers currently do not provide a dependable getDisplayMedia() path; use native Android capture or a guided native-screen-recording/import workflow.
+- iOS/iPadOS Safari 27+ appears to support getDisplayMedia(); detect capability at runtime and provide a native/import fallback for unsupported versions and browser shells.
 
 ### Android companion capability
 - Native Android integration using the operating system's approved screen-capture permission flow (MediaProjection).
 - Recording must be visible and user initiated, respect system indicators/consent, and follow Android foreground-service and audio-capture restrictions.
 - Capture availability and audio source support must be detected per device/OS version.
 
-### iOS companion capability
-- Native iOS integration using ReplayKit and supported broadcast/recording flows.
+### iOS and iPadOS capability
+- Test Safari 27+ getDisplayMedia() as a browser/PWA capture path; browser support is new and must be validated on real devices, including available audio tracks and background behaviour.
+- For native iOS 27+ capture, evaluate Apple's ScreenCaptureKit and system content-sharing picker. For older supported OS versions, evaluate ReplayKit and the native screen-recording/import workflow.
 - Respect system UI, entitlements, app restrictions and audio/privacy rules.
-- Do not promise unrestricted capture of other apps or their internal audio.
+- Do not promise unrestricted capture of every app or its internal audio.
 
 ### Desktop future option
 - Start with browser-based capture.
@@ -53,7 +55,7 @@ The recorder is a general Value Time module, not a student-only feature. It must
 - Existing Next.js application remains the user-facing product and shared library.
 - Existing Supabase Auth remains the identity provider.
 - PostgreSQL stores recording metadata, ownership, status, settings and storage references only.
-- Cloudflare R2 is the preferred candidate for large media objects; final decision requires checking account availability, current pricing, upload constraints and lifecycle controls.
+- Cloudflare R2 is the preferred candidate for large media objects; account availability and upload constraints still need checking. As of the Phase 1 research on 2026-12-15, the Standard free allowance is 10 GB-month, 1 million Class A operations and 10 million Class B operations monthly, with no egress charge. Cloudflare announced Standard storage pricing will rise from $0.015 to $0.0185/GB-month for new pay-as-you-go subscriptions from 2027-01-01, and for existing subscriptions from 2027-03-15. Recheck before launch.
 - Cloudflare Workers/OpenNext provide authenticated orchestration and short-lived upload/download authorisation.
 - Media objects must remain private by default. Use short-lived signed access and ownership checks.
 - Large video/audio bytes must not be stored in PostgreSQL rows.
@@ -109,6 +111,8 @@ Show estimated storage before recording, actual size after recording, and warnin
 - Inspect current Supabase Storage buckets and policies through an authorised storage-management view; current source confirms private assignment-submission and alarm-audio usage, but this audit has not yet enumerated every live bucket.
 - Confirm whether Cloudflare R2 is enabled on the user's account and review current free allowance/pricing and upload limits.
 - Confirm target minimum Android and iOS versions and whether the user wants app-store distribution or an installable/private beta first.
+- Verify Safari 27+ screen capture on physical iPhones/iPads; current compatibility data indicates iOS Safari 27 support, while Android Chrome/Firefox mobile remain unsupported for getDisplayMedia().
+- For iOS 27+, evaluate ScreenCaptureKit; Apple documentation says it uses the system content-sharing picker and requires user permission.
 - Test desktop browser capture compatibility, including returned audio tracks, across Chrome/Edge/Firefox/Safari.
 - Review the global Permissions-Policy and introduce only the narrowly required permissions for recording.
 - Review retention, maximum recording duration, upload size and free storage allowance before defining user-facing limits.
@@ -119,3 +123,16 @@ Show estimated storage before recording, actual size after recording, and warnin
 - Existing repository and database baseline recorded.
 - No production schema, bucket, secret or deployment changes made.
 - Phase 2 implementation tasks can be scoped without risking existing Value Time features.
+
+
+## Research references checked 2026-12-15
+
+- MDN Screen Capture API: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getDisplayMedia
+- Web Platform Features Explorer screen-capture compatibility: https://web-platform-dx.github.io/web-features-explorer/features/screen-capture/
+- Apple ScreenCaptureKit iOS capture sample (iOS 27+): https://developer.apple.com/documentation/screencapturekit/capturing-screen-content-on-ios
+- Apple ScreenCaptureKit overview: https://developer.apple.com/documentation/ScreenCaptureKit
+- Android MediaProjection requirements: https://developer.android.com/media/grow/media-projection
+- Cloudflare R2 pricing: https://developers.cloudflare.com/r2/pricing/
+- Cloudflare R2 pricing change announced 2026-12-08: https://developers.cloudflare.com/changelog/post/2026-12-08-r2-pricing-update/
+
+Research note: iOS browser support has changed recently. Older compatibility pages may still report Safari on iOS as unsupported; Safari 27 was released September 14, 2026 and current browser compatibility data records iOS Safari 27 support for screen capture. Audio capture remains browser/source dependent and must be tested, not assumed.
