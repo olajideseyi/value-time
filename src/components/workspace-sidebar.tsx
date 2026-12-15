@@ -4,7 +4,7 @@ import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
 import {supabase} from "@/lib/supabase";
 import {trackPageView} from "@/lib/usage-analytics";
-import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus,SlidersHorizontal} from "lucide-react";
+import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus,SlidersHorizontal,Video} from "lucide-react";
 
 type Props={displayName?:string;mobileOpen:boolean;onClose:()=>void;onSignOut?:()=>void};
 const groups=[
@@ -15,7 +15,8 @@ const groups=[
   {href:"/meetings",label:"Meetings & follow-ups",icon:Handshake},
   {href:"/team",label:"Team workspace",icon:UserPlus},
   {href:"/reports",label:"Reports & insights",icon:ChartNoAxesCombined},
-  {href:"/workload",label:"Workload planning",icon:Clock3}
+  {href:"/workload",label:"Workload planning",icon:Clock3},
+  {href:"/recorder",label:"Recorder & meetings",icon:Video}
  ]},
  {label:"PLAN & ORGANISE",items:[
   {href:"/timetable",label:"Calendar & schedule",icon:CalendarDays},
