@@ -139,18 +139,19 @@ export function RecorderWorkspace() {
     if(fileInputRef.current)fileInputRef.current.value="";
   };
   const backupToCloud=async(item:SavedRecording)=>{
-    if(!supabase){setCloudError("Cloud backup is not configured.");return;}
+    const client=supabase;
+    if(!client){setCloudError("Cloud backup is not configured.");return;}
     if(item.size>50*1024*1024){setCloudError("This file exceeds the 50 MB free-plan upload limit. Keep it on this device for now.");return;}
     setUploadingId(item.id);setCloudError("");let objectKey="";
     try{
-      const {data:authData,error:authError}=await supabase.auth.getUser();
+      const {data:authData,error:authError}=await client.auth.getUser();
       if(authError||!authData.user)throw new Error("Your session has expired. Sign in again.");
       const extension=item.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase()||(item.mimeType.includes("mp4")?"mp4":"webm");
       objectKey=authData.user.id+"/"+item.id+"."+extension;
-      const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+      const {data:sessionData,error:sessionError}=await client.auth.getSession();
       if(sessionError||!sessionData.session?.access_token)throw new Error("Your session expired. Sign in again before backing up.");
       const endpoint=new URL(supabaseUrl);
-      endpoint.hostname=endpoint.hostname.replace(".supabase.co",".storage.supabase.co");
+      endpoint.hostname=endpoint.hostname.replace(".client.co",".storage.client.co");
       endpoint.pathname="/storage/v1/upload/resumable";
       const uploadFile=new File([item.blob],item.name,{type:item.mimeType||"application/octet-stream"});
       await new Promise<void>((resolve,reject)=>{
@@ -171,8 +172,8 @@ export function RecorderWorkspace() {
           upload.start();
         }).catch(reject);
       });
-      const {error:metadataError}=await supabase.from("recordings").insert({user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,source:item.source,status:"ready"});
-      if(metadataError){await supabase.storage.from("recordings").remove([objectKey]);throw metadataError;}
+      const {error:metadataError}=await client.from("recordings").insert({user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,source:item.source,status:"ready"});
+      if(metadataError){await client.storage.from("recordings").remove([objectKey]);throw metadataError;}
       await refresh();setMessage("Cloud backup completed. This recording is now available on your other signed-in devices.");
     }catch(error){setCloudError(error instanceof Error?error.message:"Cloud backup failed. Your local recording is safe.");}
     finally{setUploadingId(null);setUploadProgress(null);}
