@@ -59,3 +59,14 @@ The direct SQL application is confirmed. The Supabase migration-history ledger w
 3. Test large-file uploads, interrupted transfers, retry/resume, quota limits, and cleanup.
 4. Evaluate native Android MediaProjection and iOS ReplayKit only as separate native-app work; a PWA cannot be assumed to capture other mobile apps or record in the background.
 5. Merge and deploy cloud transport only after infrastructure, security checks, and device validation pass.
+
+
+## Free-first private cloud storage update (15 December 2026)
+
+- Production Supabase project has a private `recordings` Storage bucket with a 50 MiB per-object limit.
+- Storage object policies restrict select, insert, update and delete to the authenticated user's UUID folder.
+- The `public.recordings` metadata table accepts both `supabase_storage` and the future `cloudflare_r2` provider; new rows default to Supabase Storage.
+- The Recorder UI now supports uploading a local recording to private cloud storage, listing the signed-in user's cloud library, downloading cloud files and deleting cloud files.
+- Cloud upload is limited to 50 MiB per file and retries a failed upload up to three times. This initial implementation is not yet a resumable TUS upload; resumable upload, authoritative global quota enforcement and automated cleanup remain follow-up work.
+- Local IndexedDB recordings are retained after backup. Cloud files remain private and require the authenticated user's session.
+- Supabase Free currently includes 1 GB Storage and a 50 MB maximum file upload. This is a shared project allowance, not a per-user guarantee; the application must not advertise unlimited cloud storage.
