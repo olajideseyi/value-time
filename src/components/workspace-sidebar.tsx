@@ -4,7 +4,7 @@ import {usePathname} from "next/navigation";
 import {useEffect,useState} from "react";
 import {supabase} from "@/lib/supabase";
 import {trackPageView} from "@/lib/usage-analytics";
-import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus,SlidersHorizontal} from "lucide-react";
+import {AlarmClock,BookOpen,BriefcaseBusiness,CalendarDays,CheckCircle2,ClipboardList,FileText,LayoutDashboard,LogOut,Settings2,Target,X,Clock3,Users,Handshake,FolderKanban,ChartNoAxesCombined,UserPlus,SlidersHorizontal,Video} from "lucide-react";
 
 type Props={displayName?:string;mobileOpen:boolean;onClose:()=>void;onSignOut?:()=>void};
 const groups=[
@@ -23,6 +23,9 @@ const groups=[
   {href:"/focus",label:"Focus & insights",icon:Target},
   {href:"/planner",label:"Daily planner",icon:CalendarDays},
   {href:"/reminders",label:"Alarms & reminders",icon:AlarmClock}
+ ]},
+ {label:"RECORD & REVIEW",items:[
+  {href:"/recorder",label:"Recorder & meetings",icon:Video}
  ]},
  {label:"STUDY & LEARNING",items:[
   {href:"/courses",label:"Courses & learning",icon:BookOpen},
@@ -49,7 +52,7 @@ export function WorkspaceSidebar({displayName="there",mobileOpen,onClose,onSignO
    <nav className="side-nav" aria-label="Main navigation">
     <Link className={"nav-link"+(active("/")?" active":"")} href="/" onClick={onClose}><LayoutDashboard size={18}/> Overview</Link>
     {isSuperAdmin&&<Link className={"nav-link"+(active("/super-admin")?" active":"")} href="/super-admin" onClick={onClose}><ChartNoAxesCombined size={18}/> Super Admin</Link>}
-    {groups.filter(group=>group.label==="PLAN & ORGANISE"||(group.label==="STUDY & LEARNING"&&showStudy)||(group.label==="WORK & BUSINESS"&&showWork)).map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
+    {groups.filter(group=>group.label==="PLAN & ORGANISE"||group.label==="RECORD & REVIEW"||(group.label==="STUDY & LEARNING"&&showStudy)||(group.label==="WORK & BUSINESS"&&showWork)).map(group=><div className="nav-group" key={group.label}><span className="nav-group-label">{group.label}</span>{group.items.map(item=><Link key={item.href} className={"nav-link"+(active(item.href)?" active":"")} href={item.href} onClick={onClose}><item.icon size={18}/>{item.label}</Link>)}</div>)}
    </nav>
    <div className="sidebar-bottom">
     <Link className={"nav-link"+(active("/workspace-settings")?" active":"")} href="/workspace-settings" onClick={onClose}><SlidersHorizontal size={18}/> My workspaces</Link><a className={"nav-link settings-link"+(active("/settings")?" active":"")} href="/settings" onClick={onClose}><Settings2 size={18}/> Settings</a>
