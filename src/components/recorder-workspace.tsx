@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowDownToLine, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
+import { AlertCircle, ArrowDownToLine, Cloud, CloudDownload, CloudUpload, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "import"; };
 type RecorderStatus = "idle" | "requesting" | "recording" | "paused" | "saving" | "error";
+type CloudRecording = { id: string; title: string; object_key: string; mime_type: string; file_size_bytes: number; duration_seconds: number; source: "screen" | "import"; created_at: string; };
+type CloudPreview = { id: string; url: string; mimeType: string };
 const DB_NAME = "value-time-recorder";
 const STORE = "recordings";
 
@@ -46,6 +49,10 @@ export function RecorderWorkspace() {
   const [status,setStatus] = useState<RecorderStatus>("idle");
   const [message,setMessage] = useState("");
   const [recordings,setRecordings] = useState<SavedRecording[]>([]);
+  const [cloudRecordings,setCloudRecordings] = useState<CloudRecording[]>([]);
+  const [cloudError,setCloudError] = useState("");
+  const [uploadingId,setUploadingId] = useState<string|null>(null);
+  const [cloudPreview,setCloudPreview] = useState<CloudPreview|null>(null);
   const [quality,setQuality] = useState<"economy"|"standard"|"high">("standard");
   const [elapsed,setElapsed] = useState(0);
   const [audioAvailable,setAudioAvailable] = useState<boolean|null>(null);
@@ -63,6 +70,15 @@ export function RecorderWorkspace() {
 
   const refresh = useCallback(async () => {
     try { setRecordings(await readRecordings()); } catch { setMessage("Local recording storage could not be opened in this browser."); }
+    if (supabase) {
+      try {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) throw new Error("Sign in again to access cloud recordings.");
+        const { data, error } = await supabase.from("recordings").select("id,title,object_key,mime_type,file_size_bytes,duration_seconds,source,created_at").eq("storage_provider","supabase_storage").eq("status","ready").order("created_at",{ascending:false});
+        if (error) throw error;
+        setCloudRecordings((data || []) as CloudRecording[]); setCloudError("");
+      } catch (error) { setCloudError(error instanceof Error ? error.message : "Cloud library could not be loaded."); }
+    }
     try { if (navigator.storage?.estimate) { const estimate=await navigator.storage.estimate(); setStorageEstimate({usage:estimate.usage,quota:estimate.quota}); } } catch {}
   },[]);
   useEffect(()=>{ void refresh(); },[refresh]);
@@ -120,6 +136,48 @@ export function RecorderWorkspace() {
     } catch {setMessage("The file could not be saved. It may be too large for the available browser storage.");setStatus("error");}
     if(fileInputRef.current)fileInputRef.current.value="";
   };
+  const backupToCloud=async(item:SavedRecording)=>{
+    if(!supabase){setCloudError("Cloud backup is not configured.");return;}
+    if(item.size>50*1024*1024){setCloudError("This file exceeds the 50 MB free-plan upload limit. Keep it on this device for now.");return;}
+    setUploadingId(item.id);setCloudError("");let objectKey="";
+    try{
+      const {data:authData,error:authError}=await supabase.auth.getUser();
+      if(authError||!authData.user)throw new Error("Your session has expired. Sign in again.");
+      const extension=item.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toLowerCase()||(item.mimeType.includes("mp4")?"mp4":"webm");
+      objectKey=authData.user.id+"/"+item.id+"."+extension;
+      let uploadError:Error|null=null;
+      for(let attempt=0;attempt<3;attempt++){
+        const result=await supabase.storage.from("recordings").upload(objectKey,item.blob,{contentType:item.mimeType||"application/octet-stream",cacheControl:"3600",upsert:true});
+        if(!result.error){uploadError=null;break;} uploadError=result.error;
+        if(attempt<2)await new Promise(resolve=>window.setTimeout(resolve,1000*(attempt+1)));
+      }
+      if(uploadError)throw uploadError;
+      const {error:metadataError}=await supabase.from("recordings").insert({user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,source:item.source,status:"ready"});
+      if(metadataError){await supabase.storage.from("recordings").remove([objectKey]);throw metadataError;}
+      await refresh();setMessage("Cloud backup completed. This recording is now available on your other signed-in devices.");
+    }catch(error){setCloudError(error instanceof Error?error.message:"Cloud backup failed. Your local recording is safe.");}
+    finally{setUploadingId(null);}
+  };
+  const previewCloud=async(item:CloudRecording)=>{
+    if(!supabase)return;
+    if(cloudPreview?.id===item.id){setCloudPreview(null);return;}
+    const {data,error}=await supabase.storage.from("recordings").createSignedUrl(item.object_key,3600);
+    if(error||!data?.signedUrl){setCloudError(error?.message||"Could not create a secure preview link.");return;}
+    setCloudPreview({id:item.id,url:data.signedUrl,mimeType:item.mime_type});
+  };
+  const downloadCloud=async(item:CloudRecording)=>{
+    if(!supabase)return;const {data,error}=await supabase.storage.from("recordings").download(item.object_key);
+    if(error||!data){setCloudError(error?.message||"Cloud download failed.");return;}
+    const url=URL.createObjectURL(data);const a=document.createElement("a");a.href=url;a.download=item.title||"value-time-recording";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  const deleteCloud=async(item:CloudRecording)=>{
+    if(!supabase||!window.confirm("Delete this cloud recording? It will no longer be available on any device."))return;
+    const {error:storageError}=await supabase.storage.from("recordings").remove([item.object_key]);
+    if(storageError){setCloudError(storageError.message);return;}
+    const {error:rowError}=await supabase.from("recordings").delete().eq("id",item.id);
+    if(rowError){setCloudError("The file was removed, but its library entry could not be updated. Refresh the library.");return;}
+    await refresh();
+  };
   const download=(item:SavedRecording)=>{const url=URL.createObjectURL(item.blob);const a=document.createElement("a");a.href=url;a.download=item.name.replace(/[^a-z0-9._-]+/gi,"-")||"value-time-recording";a.click();window.setTimeout(()=>URL.revokeObjectURL(url),30000);};
   const remove=async(item:SavedRecording)=>{if(!window.confirm("Delete this local recording from this device? This cannot be undone."))return;await deleteRecording(item.id);await refresh();};
   const rename=async(item:SavedRecording)=>{const next=renameValue.trim();if(!next)return;const updated={...item,name:next};await saveRecording(updated);setRenaming(null);await refresh();};
@@ -138,11 +196,16 @@ export function RecorderWorkspace() {
     <section className="recorder-quality-grid">
       {[{id:"economy",name:"Economy",desc:"Smaller files for longer sessions",rate:"Approx. 650 kbps video"},{id:"standard",name:"Standard",desc:"Balanced quality for classes and meetings",rate:"Approx. 1.4 Mbps video"},{id:"high",name:"High",desc:"More detail, larger files",rate:"Approx. 2.6 Mbps video"}].map(option=><button key={option.id} className={"recorder-quality-card "+(quality===option.id?"selected":"")} onClick={()=>setQuality(option.id as typeof quality)}><span className="quality-radio"/><strong>{option.name}</strong><small>{option.desc}</small><em>{option.rate}</em></button>)}
     </section>
+    <div className="recorder-section-title library-title"><div><span className="eyebrow muted">PRIVATE CLOUD BACKUP</span><h2>Cloud library <span>{cloudRecordings.length}</span></h2></div><button className="recorder-cloud-refresh" onClick={()=>void refresh()} aria-label="Refresh cloud library"><RefreshCw size={15}/> Refresh</button></div>
+    {cloudError&&<div className="recorder-message error"><AlertCircle size={17}/><span>{cloudError}</span><button onClick={()=>setCloudError("")} aria-label="Dismiss message">×</button></div>}
+    <section className="recorder-library recorder-cloud-library">
+      {cloudRecordings.length?cloudRecordings.map(item=><article className="recording-card" key={item.id}><div className="recording-file-icon cloud-file-icon"><Cloud size={22}/></div><div className="recording-card-main"><strong title={item.title}>{item.title}</strong><small>{new Date(item.created_at).toLocaleString()} · Cloud backup · {formatBytes(item.file_size_bytes)}{item.duration_seconds?" · "+formatDuration(item.duration_seconds):""}</small>{cloudPreview?.id===item.id&&<div className="cloud-recording-preview">{item.mime_type.startsWith("audio/")?<audio controls preload="metadata" src={cloudPreview.url}/>:<video controls preload="metadata" playsInline src={cloudPreview.url}/>}<small>Secure preview link expires after one hour.</small></div>}</div><div className="recording-card-actions"><button onClick={()=>void previewCloud(item)} title="Preview cloud recording"><Play size={16}/></button><button onClick={()=>void downloadCloud(item)} title="Download from cloud"><CloudDownload size={17}/></button><button className="danger" onClick={()=>void deleteCloud(item)} title="Delete cloud recording"><Trash2 size={16}/></button></div></article>):<div className="recorder-empty"><div><Cloud size={24}/></div><strong>Your private cloud library</strong><p>Back up a local recording to make it available on your other signed-in devices. Files over 50 MB stay on this device on the free plan.</p></div>}
+    </section>
     <div className="recorder-section-title library-title"><div><span className="eyebrow muted">ON THIS DEVICE</span><h2>My recordings <span>{recordings.length}</span></h2></div><div className="library-tools"><input aria-label="Search recordings" placeholder="Search recordings…" value={search} onChange={e=>setSearch(e.target.value)}/><button onClick={()=>void refresh()} aria-label="Refresh recordings"><RefreshCw size={15}/></button></div></div>
     <section className="recorder-library">
-      {filtered.length?filtered.map(item=><article className="recording-card" key={item.id}><div className="recording-file-icon"><FileVideo size={22}/></div><div className="recording-card-main">{renaming===item.id?<div className="recording-rename"><input value={renameValue} onChange={e=>setRenameValue(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void rename(item);if(e.key==="Escape")setRenaming(null);}} autoFocus/><button onClick={()=>void rename(item)}>Save</button></div>:<strong title={item.name}>{item.name}</strong>}<small>{new Date(item.createdAt).toLocaleString()} · {item.source==="screen"?"Screen capture":"Imported media"} · {formatBytes(item.size)}{item.duration? " · "+formatDuration(item.duration):""}</small><RecordingPreview item={item}/></div><div className="recording-card-actions"><button onClick={()=>download(item)} title="Download"><ArrowDownToLine size={17}/></button><button onClick={()=>{setRenaming(item.id);setRenameValue(item.name);}} title="Rename"><FileVideo size={16}/></button><button className="danger" onClick={()=>void remove(item)} title="Delete"><Trash2 size={16}/></button></div></article>):<div className="recorder-empty"><div><Video size={24}/></div><strong>{search?"No matching recordings":"Your recording library is ready"}</strong><p>{search?"Try another search term.":"Start a screen recording or import a video from your phone. Recordings are stored in this browser on this device."}</p><button onClick={()=>fileInputRef.current?.click()}>Import a recording</button></div>}
+      {filtered.length?filtered.map(item=><article className="recording-card" key={item.id}><div className="recording-file-icon"><FileVideo size={22}/></div><div className="recording-card-main">{renaming===item.id?<div className="recording-rename"><input value={renameValue} onChange={e=>setRenameValue(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void rename(item);if(e.key==="Escape")setRenaming(null);}} autoFocus/><button onClick={()=>void rename(item)}>Save</button></div>:<strong title={item.name}>{item.name}</strong>}<small>{new Date(item.createdAt).toLocaleString()} · {item.source==="screen"?"Screen capture":"Imported media"} · {formatBytes(item.size)}{item.duration? " · "+formatDuration(item.duration):""}</small><RecordingPreview item={item}/></div><div className="recording-card-actions"><button onClick={()=>void backupToCloud(item)} title="Back up to private cloud" disabled={uploadingId===item.id||cloudRecordings.some(cloud=>cloud.object_key.includes("/"+item.id+"."))}>{uploadingId===item.id?<RefreshCw size={16}/>:<CloudUpload size={17}/>}</button><button onClick={()=>download(item)} title="Download"><ArrowDownToLine size={17}/></button><button onClick={()=>{setRenaming(item.id);setRenameValue(item.name);}} title="Rename"><FileVideo size={16}/></button><button className="danger" onClick={()=>void remove(item)} title="Delete"><Trash2 size={16}/></button></div></article>):<div className="recorder-empty"><div><Video size={24}/></div><strong>{search?"No matching recordings":"Your recording library is ready"}</strong><p>{search?"Try another search term.":"Start a screen recording or import a video from your phone. Recordings are stored in this browser on this device."}</p><button onClick={()=>fileInputRef.current?.click()}>Import a recording</button></div>}
     </section>
-    <section className="recorder-storage-panel"><div className="storage-icon"><HardDrive size={20}/></div><div className="storage-copy"><strong>Device storage</strong><span>{storageEstimate.usage?formatBytes(storageEstimate.usage)+" used by this site's browser data":"Browser storage estimate unavailable"}{storageEstimate.quota?" · "+formatBytes(storageEstimate.quota)+" available quota":""}</span><div className="storage-meter"><i style={{width:usagePercent+"%"}}/></div></div><div className="storage-status"><WifiOff size={15}/> Cloud sync not connected</div></section>
-    <p className="recorder-footnote"><ShieldCheck size={14}/> Your recordings stay in this browser's local storage until you download or delete them. Clearing browser data may remove local recordings. Cloud backup and cross-device sync will be added after secure storage infrastructure is configured.</p>
+    <section className="recorder-storage-panel"><div className="storage-icon"><HardDrive size={20}/></div><div className="storage-copy"><strong>Device storage</strong><span>{storageEstimate.usage?formatBytes(storageEstimate.usage)+" used by this site's browser data":"Browser storage estimate unavailable"}{storageEstimate.quota?" · "+formatBytes(storageEstimate.quota)+" available quota":""}</span><div className="storage-meter"><i style={{width:usagePercent+"%"}}/></div></div><div className="storage-status"><Cloud size={15}/> Private cloud enabled · {formatBytes(cloudRecordings.reduce((total,item)=>total+item.file_size_bytes,0))} backed up</div></section>
+    <p className="recorder-footnote"><ShieldCheck size={14}/> Your recordings stay in this browser's local storage until you download or delete them. Clearing browser data may remove local recordings. Private cloud backup is available for files up to 50 MB. Local recordings remain on this device until you choose to back them up.</p>
   </div>;
 }
