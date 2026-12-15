@@ -99,14 +99,37 @@ export default function Home() {
   
 
   async function authenticate(e: FormEvent) {
-    e.preventDefault(); setAuthError(""); setBusy(true);
-    if (!supabase) { setAuthError("Account access is being prepared. Please try again shortly."); setBusy(false); return; }
-    const result = authMode === "signup"
-      ? await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
-      : await supabase.auth.signInWithPassword({ email, password });
-    if (result.error) setAuthError(result.error.message);
-    else if (authMode === "signup" && !result.data.session) setNotice("Account created. Check your email to confirm your address, then sign in.");
-    setBusy(false);
+    e.preventDefault();
+    setAuthError("");
+    setNotice("");
+    setBusy(true);
+    if (!supabase) {
+      setAuthError("Account access is not configured. Please contact support.");
+      setBusy(false);
+      return;
+    }
+
+    try {
+      const result = authMode === "signup"
+        ? await supabase.auth.signUp({ email: email.trim(), password, options: { data: { full_name: fullName.trim() } } })
+        : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+
+      if (result.error) {
+        setAuthError(result.error.message);
+      } else if (authMode === "signup" && !result.data.session) {
+        setNotice("Account created. Check your email to confirm your address, then sign in.");
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown network error";
+      console.error("Value Time authentication request failed:", error);
+      setAuthError(
+        /failed to fetch|network|load failed/i.test(message)
+          ? "We couldn't reach the authentication service. Check your internet connection and try again. If this continues, contact support."
+          : "We couldn't complete your request. Please try again."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function signOut() { await supabase?.auth.signOut(); setTasks([]); setSchedule([]); setAssignments([]); }
