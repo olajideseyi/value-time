@@ -1,6 +1,7 @@
 package com.valuetime.recorder
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.Context
@@ -14,7 +15,9 @@ import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.text.InputType
 import android.widget.ScrollView
 import android.widget.TextView
 import java.text.DateFormat
@@ -227,14 +230,81 @@ class MainActivity : Activity() {
         }
         actions.addView(play)
         actions.addView(share)
+
+        val management = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val rename = Button(this).apply {
+            text = "Rename"
+            setOnClickListener { showRenameDialog(uri, name) }
+        }
+        val delete = Button(this).apply {
+            text = "Delete"
+            setOnClickListener { confirmDelete(uri, name) }
+        }
+        management.addView(rename)
+        management.addView(delete)
+
         row.addView(title)
         row.addView(details)
         row.addView(actions)
+        row.addView(management)
         recordingsList.addView(row)
         val divider = View(this).apply { setBackgroundColor(0xFFE2E8F0.toInt()) }
         recordingsList.addView(divider, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 1
         ))
+    }
+
+    private fun showRenameDialog(uri: Uri, currentName: String) {
+        val input = EditText(this).apply {
+            setText(currentName.removeSuffix(".mp4"))
+            setSelection(text.length)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            hint = "Recording name"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Rename recording")
+            .setMessage("Choose a name for this recording. The video itself will not be changed.")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val cleaned = input.text.toString()
+                    .trim()
+                    .replace(Regex("[\\\\/:*?\\"<>|]"), "_")
+                    .take(80)
+                if (cleaned.isBlank()) {
+                    statusText.text = "Enter a valid recording name."
+                    return@setPositiveButton
+                }
+                val newName = if (cleaned.endsWith(".mp4", ignoreCase = true)) cleaned else "$cleaned.mp4"
+                try {
+                    val values = android.content.ContentValues().apply {
+                        put(MediaStore.Video.Media.DISPLAY_NAME, newName)
+                    }
+                    val updated = contentResolver.update(uri, values, null, null)
+                    statusText.text = if (updated > 0) "Recording renamed." else "The recording could not be renamed."
+                    refreshRecordings()
+                } catch (_: Exception) {
+                    statusText.text = "Could not rename this recording on the device."
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDelete(uri: Uri, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete recording?")
+            .setMessage("“$name” will be permanently removed from this device. This cannot be undone.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                try {
+                    val deleted = contentResolver.delete(uri, null, null)
+                    statusText.text = if (deleted > 0) "Recording deleted from this device." else "The recording could not be deleted."
+                    refreshRecordings()
+                } catch (_: Exception) {
+                    statusText.text = "Could not delete this recording on the device."
+                }
+            }
+            .show()
     }
 
     private fun showEmptyLibrary(message: String = "No recordings yet. Your saved screen recordings will appear here.") {
