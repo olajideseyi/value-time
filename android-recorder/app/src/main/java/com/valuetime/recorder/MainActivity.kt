@@ -12,31 +12,11 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.ComponentActivity
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
-
-    private val capturePermission = registerForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
-                putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, result.resultCode)
-                putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent)
-            } else {
-                startService(serviceIntent)
-            }
-            statusText.text = "Starting screen recording…"
-        } else {
-            statusText.text = "Screen recording permission was not granted."
-        }
-    }
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -102,7 +82,8 @@ class MainActivity : ComponentActivity() {
             text = "Start screen recording"
             setOnClickListener {
                 val manager = getSystemService(MediaProjectionManager::class.java)
-                capturePermission.launch(manager.createScreenCaptureIntent())
+                @Suppress("DEPRECATION")
+                startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE)
             }
         }
         stopButton = Button(this).apply {
@@ -123,11 +104,36 @@ class MainActivity : ComponentActivity() {
         setContentView(container)
     }
 
+    @Deprecated("Uses the Android system screen-capture permission result.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_CAPTURE) return
+        if (resultCode != RESULT_OK || data == null) {
+            statusText.text = "Screen recording permission was not granted."
+            return
+        }
+        val serviceIntent = Intent(this, ScreenCaptureService::class.java).apply {
+            putExtra(ScreenCaptureService.EXTRA_RESULT_CODE, resultCode)
+            putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+        statusText.text = "Starting screen recording…"
+        startButton.isEnabled = false
+    }
+
     override fun onDestroy() {
         try {
             unregisterReceiver(statusReceiver)
         } catch (_: IllegalArgumentException) {
         }
         super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_CAPTURE = 4101
     }
 }
