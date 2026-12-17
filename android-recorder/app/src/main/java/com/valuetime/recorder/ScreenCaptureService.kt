@@ -20,6 +20,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.util.DisplayMetrics
 import android.view.WindowManager
@@ -33,6 +34,7 @@ class ScreenCaptureService : Service() {
     private var recorder: MediaRecorder? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var outputUri: Uri? = null
+    private var outputDescriptor: ParcelFileDescriptor? = null
     private var isRecording = false
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -87,14 +89,14 @@ class ScreenCaptureService : Service() {
         if (width < 2 || height < 2) throw IllegalStateException("Could not read the screen dimensions.")
 
         outputUri = createOutputUri()
-        val descriptor = contentResolver.openFileDescriptor(outputUri!!, "w")
+        outputDescriptor = contentResolver.openFileDescriptor(outputUri!!, "w")
             ?: throw IllegalStateException("Could not create a video file.")
 
         val mediaRecorder = MediaRecorder()
         recorder = mediaRecorder
         mediaRecorder.setVideoSource(MediaRecorder.VideoSource.SURFACE)
         mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-        mediaRecorder.setOutputFile(descriptor.fileDescriptor)
+        mediaRecorder.setOutputFile(outputDescriptor!!.fileDescriptor)
         mediaRecorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
         mediaRecorder.setVideoSize(width, height)
         mediaRecorder.setVideoFrameRate(30)
@@ -167,6 +169,8 @@ class ScreenCaptureService : Service() {
         try { recorder?.reset() } catch (_: Exception) {}
         try { recorder?.release() } catch (_: Exception) {}
         recorder = null
+        try { outputDescriptor?.close() } catch (_: Exception) {}
+        outputDescriptor = null
         try { projection?.stop() } catch (_: Exception) {}
         projection = null
     }
