@@ -68,8 +68,10 @@ class ScreenCaptureService : Service() {
             }
             beginCapture(resultCode, resultData)
         } catch (error: Exception) {
-            sendStatus(STATUS_ERROR, error.message ?: "Unable to start screen recording.")
             releaseResources()
+            outputUri?.let { contentResolver.delete(it, null, null) }
+            outputUri = null
+            sendStatus(STATUS_ERROR, error.message ?: "Unable to start screen recording.")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -84,9 +86,12 @@ class ScreenCaptureService : Service() {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
-        val width = (metrics.widthPixels / 2) * 2
-        val height = (metrics.heightPixels / 2) * 2
-        if (width < 2 || height < 2) throw IllegalStateException("Could not read the screen dimensions.")
+        val sourceWidth = metrics.widthPixels
+        val sourceHeight = metrics.heightPixels
+        if (sourceWidth < 2 || sourceHeight < 2) throw IllegalStateException("Could not read the screen dimensions.")
+        val scale = minOf(1f, 1920f / maxOf(sourceWidth, sourceHeight))
+        val width = ((sourceWidth * scale).toInt() / 2) * 2
+        val height = ((sourceHeight * scale).toInt() / 2) * 2
 
         outputUri = createOutputUri()
         outputDescriptor = contentResolver.openFileDescriptor(outputUri!!, "w")
@@ -152,8 +157,10 @@ class ScreenCaptureService : Service() {
                 contentResolver.update(uri, values, null, null)
             }
             sendStatus(STATUS_SAVED)
+            outputUri = null
         } catch (error: Exception) {
             outputUri?.let { contentResolver.delete(it, null, null) }
+            outputUri = null
             sendStatus(STATUS_ERROR, "The recording was too short or could not be finalised. Please try again.")
         } finally {
             isRecording = false
