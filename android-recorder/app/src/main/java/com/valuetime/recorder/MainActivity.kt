@@ -2,21 +2,29 @@ package com.valuetime.recorder
 
 import android.app.Activity
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.media.projection.MediaProjectionManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import java.text.DateFormat
+import java.util.Date
 
 class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
+    private lateinit var recordingsList: LinearLayout
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -30,12 +38,14 @@ class MainActivity : Activity() {
                     statusText.text = "Recording saved to Movies / Value Time on this device."
                     startButton.isEnabled = true
                     stopButton.isEnabled = false
+                    refreshRecordings()
                 }
                 ScreenCaptureService.STATUS_ERROR -> {
                     statusText.text = intent.getStringExtra(ScreenCaptureService.EXTRA_MESSAGE)
                         ?: "Recording could not start. Please try again."
                     startButton.isEnabled = true
                     stopButton.isEnabled = false
+                    refreshRecordings()
                 }
             }
         }
@@ -51,13 +61,18 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             registerReceiver(statusReceiver, filter)
         }
+        refreshRecordings()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::recordingsList.isInitialized) refreshRecordings()
     }
 
     private fun buildScreen() {
-        val container = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 32, 28, 32)
+            setPadding(22, 24, 22, 18)
         }
 
         val heading = TextView(this).apply {
@@ -68,15 +83,15 @@ class MainActivity : Activity() {
         }
         val description = TextView(this).apply {
             text = "Record your Android screen with the system permission prompt. Recording is always user-started and visible."
-            textSize = 15f
+            textSize = 14f
             gravity = Gravity.CENTER
-            setPadding(0, 18, 0, 24)
+            setPadding(0, 12, 0, 16)
         }
         statusText = TextView(this).apply {
             text = "Ready. Choose Start when you are ready to record."
             textSize = 14f
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 24)
+            setPadding(0, 0, 0, 12)
         }
         startButton = Button(this).apply {
             text = "Start screen recording"
@@ -96,12 +111,140 @@ class MainActivity : Activity() {
             }
         }
 
-        container.addView(heading)
-        container.addView(description)
-        container.addView(statusText)
-        container.addView(startButton)
-        container.addView(stopButton)
-        setContentView(container)
+        val libraryHeading = TextView(this).apply {
+            text = "Your recordings"
+            textSize = 19f
+            setTextColor(0xFF172554.toInt())
+            setPadding(0, 22, 0, 8)
+        }
+        val refreshButton = Button(this).apply {
+            text = "Refresh library"
+            setOnClickListener { refreshRecordings() }
+        }
+        recordingsList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val scroll = ScrollView(this).apply {
+            addView(recordingsList)
+        }
+
+        root.addView(heading)
+        root.addView(description)
+        root.addView(statusText)
+        root.addView(startButton)
+        root.addView(stopButton)
+        root.addView(libraryHeading)
+        root.addView(refreshButton)
+        root.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        setContentView(root)
+    }
+
+    private fun refreshRecordings() {
+        if (!::recordingsList.isInitialized) return
+        recordingsList.removeAllViews()
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.SIZE
+        )
+        val selection = "${MediaStore.Video.Media.RELATIVE_PATH} = ?"
+        val selectionArgs = arrayOf("Movies/Value Time/")
+        val sortOrder = "${MediaStore.Video.Media.DATE_ADDED} DESC"
+
+        try {
+            contentResolver.query(collection, projection, selection, selectionArgs, sortOrder)?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
+                val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+                var count = 0
+                while (cursor.moveToNext() && count < 50) {
+                    val id = cursor.getLong(idColumn)
+                    val name = cursor.getString(nameColumn) ?: "Screen recording"
+                    val date = cursor.getLong(dateColumn) * 1000L
+                    val size = cursor.getLong(sizeColumn)
+                    val uri = ContentUris.withAppendedId(collection, id)
+                    addRecordingRow(uri, name, date, size)
+                    count++
+                }
+                if (count == 0) showEmptyLibrary()
+            } ?: showEmptyLibrary()
+        } catch (_: Exception) {
+            showEmptyLibrary("Could not read the recording library on this device.")
+        }
+    }
+
+    private fun addRecordingRow(uri: Uri, name: String, date: Long, size: Long) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 12, 12, 12)
+            setBackgroundColor(0xFFF1F5F9.toInt())
+        }
+        val title = TextView(this).apply {
+            text = name
+            textSize = 15f
+            setTextColor(0xFF0F172A.toInt())
+        }
+        val details = TextView(this).apply {
+            val readableSize = if (size >= 1024L * 1024L) {
+                String.format("%.1f MB", size / (1024f * 1024f))
+            } else {
+                String.format("%.0f KB", size / 1024f)
+            }
+            text = "${DateFormat.getDateTimeInstance().format(Date(date))} • $readableSize"
+            textSize = 12f
+            setTextColor(0xFF475569.toInt())
+        }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val play = Button(this).apply {
+            text = "Play"
+            setOnClickListener {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "video/mp4")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    startActivity(viewIntent)
+                } catch (_: Exception) {
+                    statusText.text = "No compatible video player was found."
+                }
+            }
+        }
+        val share = Button(this).apply {
+            text = "Share / import"
+            setOnClickListener {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "video/mp4"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(shareIntent, "Share Value Time recording"))
+            }
+        }
+        actions.addView(play)
+        actions.addView(share)
+        row.addView(title)
+        row.addView(details)
+        row.addView(actions)
+        recordingsList.addView(row)
+        val divider = View(this).apply { setBackgroundColor(0xFFE2E8F0.toInt()) }
+        recordingsList.addView(divider, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 1
+        ))
+    }
+
+    private fun showEmptyLibrary(message: String = "No recordings yet. Your saved screen recordings will appear here.") {
+        recordingsList.removeAllViews()
+        recordingsList.addView(TextView(this).apply {
+            text = message
+            textSize = 14f
+            setPadding(4, 16, 4, 16)
+            setTextColor(0xFF64748B.toInt())
+        })
     }
 
     @Deprecated("Uses the Android system screen-capture permission result.")
