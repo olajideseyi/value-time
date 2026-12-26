@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowDownToLine, Cloud, CloudDownload, CloudUpload, FileVideo, FolderOpen, HardDrive, Pause, Play, RefreshCw, ScreenShare, ShieldCheck, Square, Trash2, Video, WifiOff } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
-type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "import"; };
+type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "camera" | "import"; };
 type RecorderStatus = "idle" | "requesting" | "recording" | "paused" | "saving" | "error";
-type CloudRecording = { id: string; title: string; object_key: string; mime_type: string; file_size_bytes: number; duration_seconds: number; source: "screen" | "import"; created_at: string; };
+type CloudRecording = { id: string; title: string; object_key: string; mime_type: string; file_size_bytes: number; duration_seconds: number; source: "screen" | "camera" | "import"; created_at: string; };
 type CloudPreview = { id: string; url: string; mimeType: string };
 const DB_NAME = "value-time-recorder";
 const STORE = "recordings";
@@ -68,6 +68,7 @@ export function RecorderWorkspace() {
   const fileInputRef = useRef<HTMLInputElement|null>(null);
   const isMobileDevice = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const canCapture = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getDisplayMedia && typeof MediaRecorder !== "undefined";
+  const canRecordCamera = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
 
   const refresh = useCallback(async () => {
     try { setRecordings(await readRecordings()); } catch { setMessage("Local recording storage could not be opened in this browser."); }
@@ -121,6 +122,84 @@ export function RecorderWorkspace() {
       setStatus("error"); setMessage(error instanceof Error?error.message:"Screen capture could not start. Check browser permissions and try again.");
     }
   };
+  const startCameraRecording = async () => {
+    setMessage("");
+    setStatus("requesting");
+    setAudioAvailable(null);
+    chunksRef.current = [];
+    let stream: MediaStream | null = null;
+    try {
+      if (!canRecordCamera) throw new Error("Camera and microphone recording are not supported by this browser. You can still import a recording from your phone.");
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      streamRef.current = stream;
+      setAudioAvailable(stream.getAudioTracks().length > 0);
+      const mimeCandidates = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4",
+        "video/webm;codecs=vp8,opus",
+        "video/webm"
+      ];
+      const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+      const recorder = new MediaRecorder(stream, {
+        ...(mimeType ? { mimeType } : {}),
+        videoBitsPerSecond: quality === "economy" ? 650000 : quality === "high" ? 2600000 : 1400000,
+        audioBitsPerSecond: 96000
+      });
+      recorderRef.current = recorder;
+      recorder.ondataavailable = event => { if (event.data.size > 0) chunksRef.current.push(event.data); };
+      recorder.onerror = () => {
+        setMessage("The browser reported a camera recording error. Check camera and microphone permissions, then try again.");
+        setStatus("error");
+      };
+      recorder.onstop = async () => {
+        setStatus("saving");
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "video/mp4" });
+        const duration = Math.max(1, Math.floor((Date.now() - startedAtRef.current) / 1000) + elapsedRef.current);
+        const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+        const item: SavedRecording = {
+          id: crypto.randomUUID(),
+          name: "Camera and microphone recording " + new Date().toLocaleString() + "." + extension,
+          createdAt: new Date().toISOString(),
+          duration,
+          size: blob.size,
+          mimeType: blob.type,
+          blob,
+          source: "camera"
+        };
+        try {
+          await saveRecording(item);
+          await refresh();
+          setMessage("Camera and microphone recording saved on this device. You can back it up to your private cloud library.");
+          setStatus("idle");
+        } catch {
+          setMessage("The recording finished, but this browser could not save it locally. Check device storage and try a shorter recording.");
+          setStatus("error");
+        }
+        chunksRef.current = [];
+        setElapsed(0);
+        elapsedRef.current = 0;
+        stream?.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
+        recorderRef.current = null;
+      };
+      startedAtRef.current = Date.now();
+      elapsedRef.current = 0;
+      setElapsed(0);
+      recorder.start(1000);
+      setStatus("recording");
+      stream.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (recorder.state !== "inactive") recorder.stop();
+      });
+    } catch (error) {
+      stream?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      setStatus("error");
+      setMessage(error instanceof Error ? error.message : "Camera and microphone recording could not start. Check browser permissions.");
+    }
+  };
   const pauseRecording=()=>{const recorder=recorderRef.current;if(recorder?.state==="recording"){recorder.pause();elapsedRef.current+=Math.floor((Date.now()-startedAtRef.current)/1000);setElapsed(elapsedRef.current);setStatus("paused");}};
   const resumeRecording=()=>{const recorder=recorderRef.current;if(recorder?.state==="paused"){startedAtRef.current=Date.now();recorder.resume();setStatus("recording");}};
   const stopRecording=()=>{const recorder=recorderRef.current;if(recorder&&recorder.state!=="inactive")recorder.stop();};
@@ -153,8 +232,11 @@ export function RecorderWorkspace() {
         if(attempt<2)await new Promise(resolve=>window.setTimeout(resolve,1000*(attempt+1)));
       }
       if(uploadError)throw uploadError;
-      const {error:metadataError}=await supabase.from("recordings").insert({user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,source:item.source,status:"ready"});
-      if(metadataError){await supabase.storage.from("recordings").remove([objectKey]);throw metadataError;}
+      const metadata={user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,status:"ready"};
+      let metadataResult=await supabase.from("recordings").insert({...metadata,source:item.source});
+      // Older production schemas allow only screen/import until the camera-source migration is applied.
+      if(metadataResult.error?.code==="23514"&&item.source==="camera")metadataResult=await supabase.from("recordings").insert({...metadata,source:"import"});
+      if(metadataResult.error){await supabase.storage.from("recordings").remove([objectKey]);throw metadataResult.error;}
       await refresh();setMessage("Cloud backup completed. This recording is now available on your other signed-in devices.");
     }catch(error){setCloudError(error instanceof Error?error.message:"Cloud backup failed. Your local recording is safe.");}
     finally{setUploadingId(null);}
@@ -186,13 +268,13 @@ export function RecorderWorkspace() {
   const usagePercent=storageEstimate.usage&&storageEstimate.quota?Math.min(100,storageEstimate.usage/storageEstimate.quota*100):0;
 
   return <div className="recorder-page">
-    <div className="recorder-heading"><div><span className="eyebrow muted">RECORD, SAVE AND REVISIT</span><h1>Recorder &amp; Meetings</h1><p>Capture supported sessions on your computer and keep your recordings organised.</p></div><div className="recorder-heading-badge"><ShieldCheck size={17}/> Private on this device</div></div>
+    <div className="recorder-heading"><div><span className="eyebrow muted">RECORD, SAVE AND REVISIT</span><h1>Recorder &amp; Meetings</h1><p>Record with a supported device, import phone screen captures, and keep your recordings organised.</p></div><div className="recorder-heading-badge"><ShieldCheck size={17}/> Private on this device</div></div>
     <section className="recorder-hero">
-      <div className="recorder-hero-copy"><span className="recorder-live-label"><i/> LOCAL-FIRST RECORDING</span><h2>Keep the important<br/><em>moments.</em></h2><p>Start a screen recording on supported desktop browsers, or bring in a recording made with your phone's built-in screen recorder.</p><div className="recorder-hero-actions"><button className="recorder-primary" onClick={startRecording} disabled={!canCapture||status==="recording"||status==="paused"||status==="requesting"||status==="saving"}><ScreenShare size={17}/>{!canCapture?"Screen capture unavailable":status==="requesting"?"Requesting permission…":"Start screen recording"}</button><button className="recorder-secondary" onClick={()=>fileInputRef.current?.click()}><FolderOpen size={17}/> Import recording</button><input ref={fileInputRef} type="file" accept="video/*,audio/*" multiple hidden onChange={e=>void importFiles(e.target.files)}/></div><small>Screen sharing requires a supported browser, a secure connection and your permission each time.</small></div>
+      <div className="recorder-hero-copy"><span className="recorder-live-label"><i/> LOCAL-FIRST RECORDING</span><h2>Keep the important<br/><em>moments.</em></h2><p>On phones, record camera and microphone directly here, or import a screen recording made with your phone. Desktop browsers can capture a supported screen share.</p><div className="recorder-hero-actions"><button className="recorder-primary" onClick={startRecording} disabled={!canCapture||status==="recording"||status==="paused"||status==="requesting"||status==="saving"}><ScreenShare size={17}/>{!canCapture?"Screen capture unavailable":status==="requesting"?"Requesting permission…":"Start screen recording"}</button><button className="recorder-secondary" onClick={startCameraRecording} disabled={!canRecordCamera||status==="recording"||status==="paused"||status==="requesting"||status==="saving"}><Video size={17}/> Record camera + mic</button><button className="recorder-secondary" onClick={()=>fileInputRef.current?.click()}><FolderOpen size={17}/> Import recording</button><input ref={fileInputRef} type="file" accept="video/*,audio/*" multiple hidden onChange={e=>void importFiles(e.target.files)}/></div><small>Screen sharing requires a supported browser, a secure connection and your permission each time.</small></div>
       <div className="recorder-visual"><div className="recorder-visual-screen"><div className="recorder-screen-top"><span/><span/><span/><b>VALUE TIME · RECORDER</b></div><div className="recorder-screen-center"><div className="recorder-screen-icon"><Video size={29}/></div><strong>{status==="recording"?"Recording in progress":status==="paused"?"Recording paused":"Ready when you are"}</strong><span>{status==="recording"||status==="paused"?formatDuration(elapsed):"Your next session starts here"}</span></div><div className="recorder-screen-bottom"><i className={status==="recording"?"is-recording":""}/>{status==="recording"?"REC":status==="paused"?"PAUSED":"READY"}<span>LOCAL SESSION</span></div></div><div className="recorder-floating-chip"><HardDrive size={15}/> Saved locally first</div></div>
     </section>
     {(status==="recording"||status==="paused"||status==="saving")&&<section className="recorder-control-panel"><div className="recorder-control-status"><span className={status==="recording"?"recording-dot":""}/><div><strong>{status==="recording"?"Recording your screen":status==="paused"?"Recording paused":"Saving recording"}</strong><small>{status==="saving"?"Writing the recording to this device…":audioAvailable===true?"A shareable audio track was detected.":audioAvailable===false?"No shareable audio track was provided by the browser.":"Keep this tab open until you stop and save."}</small></div></div><strong className="recorder-timer">{formatDuration(elapsed)}</strong><div className="recorder-controls">{status==="recording"?<button onClick={pauseRecording}><Pause size={16}/> Pause</button>:status==="paused"?<button onClick={resumeRecording}><Play size={16}/> Resume</button>:null}{status!=="saving"&&<button className="stop" onClick={stopRecording}><Square size={15}/> Stop &amp; save</button>}</div></section>}
-    {!canCapture&&<div className="recorder-message error"><AlertCircle size={17}/><span>{isMobileDevice?"Direct screen capture is not available in this browser. On Android, open Quick Settings, choose Screen record, save the video, then return here and tap Import recording. On iPhone, use Control Centre screen recording, then import the saved video.":"This browser does not provide screen capture. Open Value Time in a supported desktop browser, or import a recording made on another device."}</span></div>}
+    {!canCapture&&<div className="recorder-message error"><AlertCircle size={17}/><span>{isMobileDevice?"Direct screen capture is not provided by mobile browsers. Use Record camera + mic for a camera-and-microphone recording, or use your phone’s built-in Screen Record control and import the saved video here. Phone screen recordings can include system audio according to your device settings.":"This browser does not provide screen capture. Open Value Time in a supported desktop browser, or import a recording made on another device."}</span></div>}
     {message&&<div className={"recorder-message "+(status==="error"?"error":"")}><AlertCircle size={17}/><span>{message}</span><button onClick={()=>setMessage("")} aria-label="Dismiss message">×</button></div>}
     <div className="recorder-section-title"><div><span className="eyebrow muted">CAPTURE SETTINGS</span><h2>Recording quality</h2></div><span className="recorder-setting-note">Changes apply to your next recording</span></div>
     <section className="recorder-quality-grid">
@@ -205,7 +287,7 @@ export function RecorderWorkspace() {
     </section>
     <div className="recorder-section-title library-title"><div><span className="eyebrow muted">ON THIS DEVICE</span><h2>My recordings <span>{recordings.length}</span></h2></div><div className="library-tools"><input aria-label="Search recordings" placeholder="Search recordings…" value={search} onChange={e=>setSearch(e.target.value)}/><button onClick={()=>void refresh()} aria-label="Refresh recordings"><RefreshCw size={15}/></button></div></div>
     <section className="recorder-library">
-      {filtered.length?filtered.map(item=><article className="recording-card" key={item.id}><div className="recording-file-icon"><FileVideo size={22}/></div><div className="recording-card-main">{renaming===item.id?<div className="recording-rename"><input value={renameValue} onChange={e=>setRenameValue(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void rename(item);if(e.key==="Escape")setRenaming(null);}} autoFocus/><button onClick={()=>void rename(item)}>Save</button></div>:<strong title={item.name}>{item.name}</strong>}<small>{new Date(item.createdAt).toLocaleString()} · {item.source==="screen"?"Screen capture":"Imported media"} · {formatBytes(item.size)}{item.duration? " · "+formatDuration(item.duration):""}</small><RecordingPreview item={item}/></div><div className="recording-card-actions"><button onClick={()=>void backupToCloud(item)} title="Back up to private cloud" disabled={uploadingId===item.id||cloudRecordings.some(cloud=>cloud.object_key.includes("/"+item.id+"."))}>{uploadingId===item.id?<RefreshCw size={16}/>:<CloudUpload size={17}/>}</button><button onClick={()=>download(item)} title="Download"><ArrowDownToLine size={17}/></button><button onClick={()=>{setRenaming(item.id);setRenameValue(item.name);}} title="Rename"><FileVideo size={16}/></button><button className="danger" onClick={()=>void remove(item)} title="Delete"><Trash2 size={16}/></button></div></article>):<div className="recorder-empty"><div><Video size={24}/></div><strong>{search?"No matching recordings":"Your recording library is ready"}</strong><p>{search?"Try another search term.":"Start a screen recording or import a video from your phone. Recordings are stored in this browser on this device."}</p><button onClick={()=>fileInputRef.current?.click()}>Import a recording</button></div>}
+      {filtered.length?filtered.map(item=><article className="recording-card" key={item.id}><div className="recording-file-icon"><FileVideo size={22}/></div><div className="recording-card-main">{renaming===item.id?<div className="recording-rename"><input value={renameValue} onChange={e=>setRenameValue(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void rename(item);if(e.key==="Escape")setRenaming(null);}} autoFocus/><button onClick={()=>void rename(item)}>Save</button></div>:<strong title={item.name}>{item.name}</strong>}<small>{new Date(item.createdAt).toLocaleString()} · {item.source==="screen"?"Screen capture":item.source==="camera"?"Camera + microphone":"Imported media"} · {formatBytes(item.size)}{item.duration? " · "+formatDuration(item.duration):""}</small><RecordingPreview item={item}/></div><div className="recording-card-actions"><button onClick={()=>void backupToCloud(item)} title="Back up to private cloud" disabled={uploadingId===item.id||cloudRecordings.some(cloud=>cloud.object_key.includes("/"+item.id+"."))}>{uploadingId===item.id?<RefreshCw size={16}/>:<CloudUpload size={17}/>}</button><button onClick={()=>download(item)} title="Download"><ArrowDownToLine size={17}/></button><button onClick={()=>{setRenaming(item.id);setRenameValue(item.name);}} title="Rename"><FileVideo size={16}/></button><button className="danger" onClick={()=>void remove(item)} title="Delete"><Trash2 size={16}/></button></div></article>):<div className="recorder-empty"><div><Video size={24}/></div><strong>{search?"No matching recordings":"Your recording library is ready"}</strong><p>{search?"Try another search term.":"Start a screen recording or import a video from your phone. Recordings are stored in this browser on this device."}</p><button onClick={()=>fileInputRef.current?.click()}>Import a recording</button></div>}
     </section>
     <section className="recorder-storage-panel"><div className="storage-icon"><HardDrive size={20}/></div><div className="storage-copy"><strong>Device storage</strong><span>{storageEstimate.usage?formatBytes(storageEstimate.usage)+" used by this site's browser data":"Browser storage estimate unavailable"}{storageEstimate.quota?" · "+formatBytes(storageEstimate.quota)+" available quota":""}</span><div className="storage-meter"><i style={{width:usagePercent+"%"}}/></div></div><div className="storage-status"><Cloud size={15}/> Private cloud enabled · {formatBytes(cloudRecordings.reduce((total,item)=>total+item.file_size_bytes,0))} backed up</div></section>
     <p className="recorder-footnote"><ShieldCheck size={14}/> Your recordings stay in this browser's local storage until you download or delete them. Clearing browser data may remove local recordings. Private cloud backup is available for files up to 50 MB. Local recordings remain on this device until you choose to back them up.</p>

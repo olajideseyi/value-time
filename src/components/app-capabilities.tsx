@@ -4,11 +4,80 @@ import {supabase} from "@/lib/supabase";
 import {Download,Check} from "lucide-react";
 
 declare global { interface Window { deferredInstallPrompt?: any } }
-export function InstallAppButton(){
- const [prompt,setPrompt]=useState<any>(null);const [installed,setInstalled]=useState(false);
- useEffect(()=>{const before=(e:Event)=>{e.preventDefault();setPrompt(e);};const done=()=>{setInstalled(true);setPrompt(null);};window.addEventListener("beforeinstallprompt",before);window.addEventListener("appinstalled",done);if(window.matchMedia("(display-mode: standalone)").matches)setInstalled(true);return()=>{window.removeEventListener("beforeinstallprompt",before);window.removeEventListener("appinstalled",done);};},[]);
- if(installed)return <span className="pwa-installed"><Check size={14}/> App installed</span>;
- return <button className="pwa-install" onClick={async()=>{if(!prompt){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);alert(ios?"To add Value Time to your Home Screen, open this page in Safari, tap Share, then choose Add to Home Screen.":"Open your browser menu and choose Install app or Add to Home screen. If that option is unavailable, check that you are using the latest browser over HTTPS.");return;}await prompt.prompt();const result=await prompt.userChoice;if(result?.outcome==="accepted")setInstalled(true);setPrompt(null);}}><Download size={15}/> Install app</button>;
+
+function isRunningInstalled() {
+  if (typeof window === "undefined") return false;
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches;
+  const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  return Boolean(standalone || iosStandalone);
+}
+
+export function InstallAppButton() {
+  const [prompt, setPrompt] = useState<any>(null);
+  const [installed, setInstalled] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const updateInstalledState = () => setInstalled(isRunningInstalled());
+    const before = (event: Event) => {
+      event.preventDefault();
+      window.deferredInstallPrompt = event;
+      setPrompt(event);
+    };
+    const done = () => {
+      setInstalled(true);
+      setPrompt(null);
+      setNotice("");
+      window.deferredInstallPrompt = undefined;
+    };
+    const displayMode = window.matchMedia("(display-mode: standalone)");
+    updateInstalledState();
+    window.addEventListener("beforeinstallprompt", before);
+    window.addEventListener("appinstalled", done);
+    window.addEventListener("focus", updateInstalledState);
+    window.addEventListener("pageshow", updateInstalledState);
+    document.addEventListener("visibilitychange", updateInstalledState);
+    displayMode.addEventListener?.("change", updateInstalledState);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", before);
+      window.removeEventListener("appinstalled", done);
+      window.removeEventListener("focus", updateInstalledState);
+      window.removeEventListener("pageshow", updateInstalledState);
+      document.removeEventListener("visibilitychange", updateInstalledState);
+      displayMode.removeEventListener?.("change", updateInstalledState);
+    };
+  }, []);
+
+  if (installed) return <span className="pwa-installed"><Check size={14}/> App installed</span>;
+
+  return <div className="pwa-install-wrap">
+    <button className="pwa-install" onClick={async () => {
+      setNotice("");
+      if (!prompt) {
+        const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        setNotice(ios
+          ? "To install Value Time, open this page in Safari, tap Share, then choose Add to Home Screen. Open Value Time from the new Home Screen icon to confirm installation."
+          : "Use your browser menu and choose Install app or Add to Home screen. The installed status will update when the browser confirms installation or when you open Value Time in its installed window.");
+        return;
+      }
+      const installEvent = prompt;
+      setPrompt(null);
+      window.deferredInstallPrompt = undefined;
+      try {
+        await installEvent.prompt();
+        const result = await installEvent.userChoice;
+        if (result?.outcome === "accepted") {
+          setNotice("Installation was accepted. Value Time will show as installed after the browser confirms it or you open the installed app.");
+        } else {
+          setNotice("Installation was cancelled. You can try again from your browser menu.");
+        }
+      } catch {
+        setNotice("The browser could not complete installation. Please use its Install app option.");
+      }
+    }}><Download size={15}/> Install app</button>
+    {notice && <span className="pwa-install-notice" role="status">{notice}</span>}
+  </div>;
 }
 export function ReminderEngine(){
  const audio=useRef<AudioContext|null>(null);const customAudio=useRef<HTMLAudioElement|null>(null);const customAudioPath=useRef<string|null>(null);const fired=useRef<Map<string,string>>(new Map());
