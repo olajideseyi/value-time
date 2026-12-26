@@ -54,6 +54,7 @@ export function RecorderWorkspace() {
   const [uploadingId,setUploadingId] = useState<string|null>(null);
   const [cloudPreview,setCloudPreview] = useState<CloudPreview|null>(null);
   const [quality,setQuality] = useState<"economy"|"standard"|"high">("standard");
+  const [recordingFormat,setRecordingFormat] = useState<"auto"|"mp4"|"webm">("auto");
   const [elapsed,setElapsed] = useState(0);
   const [audioAvailable,setAudioAvailable] = useState<boolean|null>(null);
   const [storageEstimate,setStorageEstimate] = useState<{usage?:number;quota?:number}>({});
@@ -98,8 +99,9 @@ export function RecorderWorkspace() {
       streamRef.current=stream;
       const audioTracks=stream.getAudioTracks();
       setAudioAvailable(audioTracks.length>0);
-      const mimeCandidates=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+      const mimeCandidates=recordingFormat==="mp4"?["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4"]:recordingFormat==="webm"?["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]:["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
       const mimeType=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type))||"";
+      if(recordingFormat!=="auto"&&!mimeType)throw new Error(recordingFormat.toUpperCase()+" recording is not supported by this browser. Choose Auto or another available format.");
       const bitrates={economy:650000,standard:1400000,high:2600000};
       const recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:bitrates[quality],audioBitsPerSecond:96000});
       recorderRef.current=recorder;
@@ -136,13 +138,13 @@ export function RecorderWorkspace() {
       });
       streamRef.current = stream;
       setAudioAvailable(stream.getAudioTracks().length > 0);
-      const mimeCandidates = [
-        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-        "video/mp4",
-        "video/webm;codecs=vp8,opus",
-        "video/webm"
-      ];
+      const mimeCandidates = recordingFormat === "mp4"
+        ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"]
+        : recordingFormat === "webm"
+          ? ["video/webm;codecs=vp8,opus", "video/webm"]
+          : ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"];
       const mimeType = mimeCandidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+      if (recordingFormat !== "auto" && !mimeType) throw new Error(recordingFormat.toUpperCase() + " recording is not supported by this browser. Choose Auto or another available format.");
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
         videoBitsPerSecond: quality === "economy" ? 650000 : quality === "high" ? 2600000 : 1400000,
@@ -277,6 +279,7 @@ export function RecorderWorkspace() {
     {!canCapture&&<div className="recorder-message error"><AlertCircle size={17}/><span>{isMobileDevice?"Direct screen capture is not provided by mobile browsers. Use Record camera + mic for a camera-and-microphone recording, or use your phone’s built-in Screen Record control and import the saved video here. Phone screen recordings can include system audio according to your device settings.":"This browser does not provide screen capture. Open Value Time in a supported desktop browser, or import a recording made on another device."}</span></div>}
     {message&&<div className={"recorder-message "+(status==="error"?"error":"")}><AlertCircle size={17}/><span>{message}</span><button onClick={()=>setMessage("")} aria-label="Dismiss message">×</button></div>}
     <div className="recorder-section-title"><div><span className="eyebrow muted">CAPTURE SETTINGS</span><h2>Recording quality</h2></div><span className="recorder-setting-note">Changes apply to your next recording</span></div>
+    <section className="recorder-format-setting"><label htmlFor="recording-format">File format</label><select id="recording-format" value={recordingFormat} onChange={e=>setRecordingFormat(e.target.value as typeof recordingFormat)} disabled={status==="recording"||status==="paused"||status==="requesting"||status==="saving"}><option value="auto">Automatic (best supported)</option><option value="mp4">MP4 (if supported by this browser)</option><option value="webm">WebM</option></select><small>MP4 is convenient for sharing and editing. Some browsers only record WebM. Imported videos keep their original format.</small></section>
     <section className="recorder-quality-grid">
       {[{id:"economy",name:"Economy",desc:"Smaller files for longer sessions",rate:"Approx. 650 kbps video"},{id:"standard",name:"Standard",desc:"Balanced quality for classes and meetings",rate:"Approx. 1.4 Mbps video"},{id:"high",name:"High",desc:"More detail, larger files",rate:"Approx. 2.6 Mbps video"}].map(option=><button key={option.id} className={"recorder-quality-card "+(quality===option.id?"selected":"")} onClick={()=>setQuality(option.id as typeof quality)}><span className="quality-radio"/><strong>{option.name}</strong><small>{option.desc}</small><em>{option.rate}</em></button>)}
     </section>
