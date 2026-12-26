@@ -409,3 +409,5 @@
 .pwa-install{position:static;right:auto;bottom:auto;max-width:100%}
 .pwa-install-notice{display:block;padding:10px 13px;border:1px solid #dfe7f2;border-radius:10px;background:#fff;color:#53627a;font-size:11px;line-height:1.55;box-shadow:0 8px 28px rgba(17,29,50,.12)}
 @media(max-width:700px){.pwa-install-wrap{right:14px;bottom:14px}}
+
+.recorder-format-setting{display:grid;grid-template-columns:1fr minmax(190px,260px);align-items:center;gap:8px 14px;padding:14px 16px;margin:12px 0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}.recorder-format-setting label{font-size:12px;font-weight:700;color:var(--ink)}.recorder-format-setting select{width:100%;height:38px;padding:0 10px;border:1px solid #dfe5ee;border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-size:12px}.recorder-format-setting small{grid-column:1/-1;color:#8995a5;font-size:10px;line-height:1.5}@media(max-width:640px){.recorder-format-setting{grid-template-columns:1fr}.recorder-format-setting small{grid-column:auto}}
