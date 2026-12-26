@@ -158,7 +158,7 @@ export function RecorderWorkspace() {
       };
       recorder.onstop = async () => {
         setStatus("saving");
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "video/mp4" });
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "video/webm" });
         const duration = Math.max(1, Math.floor((Date.now() - startedAtRef.current) / 1000) + elapsedRef.current);
         const extension = blob.type.includes("mp4") ? "mp4" : "webm";
         const item: SavedRecording = {
