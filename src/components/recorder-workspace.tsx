@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 
 type SavedRecording = { id: string; name: string; createdAt: string; duration: number; size: number; mimeType: string; blob: Blob; source: "screen" | "camera" | "import"; };
 type RecorderStatus = "idle" | "requesting" | "recording" | "paused" | "saving" | "error";
-type CloudRecording = { id: string; title: string; object_key: string; mime_type: string; file_size_bytes: number; duration_seconds: number; source: "screen" | "import"; created_at: string; };
+type CloudRecording = { id: string; title: string; object_key: string; mime_type: string; file_size_bytes: number; duration_seconds: number; source: "screen" | "camera" | "import"; created_at: string; };
 type CloudPreview = { id: string; url: string; mimeType: string };
 const DB_NAME = "value-time-recorder";
 const STORE = "recordings";
