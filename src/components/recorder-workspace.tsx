@@ -232,8 +232,11 @@ export function RecorderWorkspace() {
         if(attempt<2)await new Promise(resolve=>window.setTimeout(resolve,1000*(attempt+1)));
       }
       if(uploadError)throw uploadError;
-      const {error:metadataError}=await supabase.from("recordings").insert({user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,source:item.source,status:"ready"});
-      if(metadataError){await supabase.storage.from("recordings").remove([objectKey]);throw metadataError;}
+      const metadata={user_id:authData.user.id,title:item.name,object_key:objectKey,storage_provider:"supabase_storage",mime_type:item.mimeType||"application/octet-stream",file_size_bytes:item.size,duration_seconds:item.duration,status:"ready"};
+      let metadataResult=await supabase.from("recordings").insert({...metadata,source:item.source});
+      // Older production schemas allow only screen/import until the camera-source migration is applied.
+      if(metadataResult.error?.code==="23514"&&item.source==="camera")metadataResult=await supabase.from("recordings").insert({...metadata,source:"import"});
+      if(metadataResult.error){await supabase.storage.from("recordings").remove([objectKey]);throw metadataResult.error;}
       await refresh();setMessage("Cloud backup completed. This recording is now available on your other signed-in devices.");
     }catch(error){setCloudError(error instanceof Error?error.message:"Cloud backup failed. Your local recording is safe.");}
     finally{setUploadingId(null);}
