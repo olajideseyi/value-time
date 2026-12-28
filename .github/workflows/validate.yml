@@ -1,0 +1,43 @@
+name: Validate Value Time
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run TypeScript checks
+        run: npm run typecheck
+      - name: Check reminder worker types
+        run: npx tsc --noEmit --strict --target ES2022 --module ESNext --moduleResolution bundler --lib ES2022,DOM workers/reminder-worker/src/index.ts
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Google Calendar Edge Function
+        run: deno check supabase/functions/google-calendar/index.ts
+      - name: Check Super Admin Edge Functions
+        run: |
+          deno check supabase/functions/admin-analytics/index.ts
+          deno check supabase/functions/admin-user-management/index.ts
+          deno check supabase/functions/admin-user-export/index.ts
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build production application
+        run: npm run build
