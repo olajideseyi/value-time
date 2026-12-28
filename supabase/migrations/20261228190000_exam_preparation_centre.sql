@@ -38,3 +38,5 @@ create policy exam_study_plans_own on public.exam_study_plans for all to authent
 drop policy if exists exam_study_sessions_own on public.exam_study_sessions;
 create policy exam_study_sessions_own on public.exam_study_sessions for all to authenticated using(user_id=(select auth.uid())) with check(user_id=(select auth.uid()));
 grant select,insert,update,delete on public.exam_study_plans,public.exam_study_sessions to authenticated;
+
+create unique index if not exists exam_study_sessions_schedule_unique on public.exam_study_sessions(user_id,scheduled_start,course_code,session_type);
