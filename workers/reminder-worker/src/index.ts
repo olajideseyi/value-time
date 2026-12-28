@@ -1,7 +1,7 @@
 export interface Env { SUPABASE_URL:string; SUPABASE_SERVICE_ROLE_KEY:string; TELEGRAM_BOT_TOKEN?:string; RESEND_API_KEY?:string; EMAIL_FROM?:string; VAPID_PUBLIC_KEY?:string; VAPID_PRIVATE_JWK?:string; VAPID_SUBJECT?:string; }
 interface WorkerScheduledController { cron:string; scheduledTime:number; }
 interface WorkerExecutionContext { waitUntil(promise:Promise<unknown>):void; passThroughOnException():void; }
-type DueReminder={id:string;user_id:string;title:string;message:string|null;attempts:number;channel:"telegram"|"email"|"push"|"in_app"};
+type DueReminder={id:string;user_id:string;title:string;message:string|null;attempts:number;channel:"telegram"|"email"|"push"|"in_app";target_type?:string};
 type TelegramConnection={telegram_chat_id:string|null;notifications_enabled:boolean};
 async function sendEmail(env:Env,to:string,subject:string,html:string){
  if(!env.RESEND_API_KEY||!env.EMAIL_FROM)throw new Error("Email delivery is not configured. Add RESEND_API_KEY and EMAIL_FROM to the reminder Worker secrets.");
@@ -77,7 +77,7 @@ async function deliverPush(env:Env,base:string,headers:Record<string,string>,use
  let delivered=0;const failures:string[]=[];
  for(const subscription of subscriptions){
   try{
-   const result=await sendWebPush(env,subscription,{title:reminder.title,body:reminder.message||"Your scheduled reminder is due.",url:"/reminders",tag:reminder.id});
+   const result=await sendWebPush(env,subscription,{title:reminder.title,body:reminder.message||"Your scheduled reminder is due.",url:reminder.target_type==="exam_study_session"?"/exam-prep":"/reminders",tag:reminder.id});
    if(result.expired){await fetch(base+"/rest/v1/push_subscriptions?id=eq."+subscription.id,{method:"DELETE",headers});continue;}
    delivered++;await fetch(base+"/rest/v1/push_subscriptions?id=eq."+subscription.id,{method:"PATCH",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({last_success_at:new Date().toISOString()})});
   }catch(error){failures.push(error instanceof Error?error.message:"Push delivery failed.");}
@@ -251,7 +251,7 @@ async function processUpcomingItemReminders(env:Env){
 
 async function processReminders(env:Env){
  const base=env.SUPABASE_URL.replace(/\/$/,"");const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
- const q=new URL(base+"/rest/v1/reminders");q.searchParams.set("select","id,user_id,title,message,attempts,channel");q.searchParams.set("status","eq.pending");q.searchParams.set("channel","in.(email,push,in_app)");q.searchParams.set("due_at","lte."+new Date().toISOString());q.searchParams.set("limit","50");
+ const q=new URL(base+"/rest/v1/reminders");q.searchParams.set("select","id,user_id,title,message,attempts,channel,target_type");q.searchParams.set("status","eq.pending");q.searchParams.set("channel","in.(email,push,in_app)");q.searchParams.set("due_at","lte."+new Date().toISOString());q.searchParams.set("limit","50");
  const response=await fetch(q,{headers});if(!response.ok)throw new Error("Supabase reminder query failed: "+response.status+" "+await response.text());const reminders=await response.json() as DueReminder[];
  for(const reminder of reminders){
   const claimUrl=new URL(base+"/rest/v1/reminders");claimUrl.searchParams.set("id","eq."+reminder.id);claimUrl.searchParams.set("status","eq.pending");
@@ -281,7 +281,6 @@ async function processReminders(env:Env){
 
 
 async function processExamStudyReminders(env:Env){
- if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return;
  const base=env.SUPABASE_URL.replace(/\/$/,"");
  const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const now=new Date(),horizon=new Date(now.getTime()+24*60*60*1000);
@@ -290,28 +289,59 @@ async function processExamStudyReminders(env:Env){
  sessionsUrl.searchParams.set("status","eq.planned");sessionsUrl.searchParams.set("scheduled_start","gt."+now.toISOString());
  sessionsUrl.searchParams.append("and","(scheduled_start.lte."+horizon.toISOString()+")");sessionsUrl.searchParams.set("limit","500");
  const sr=await fetch(sessionsUrl,{headers});if(!sr.ok)throw new Error("Exam study sessions query failed: HTTP "+sr.status+" "+(await sr.text()).slice(0,300));
- const sessions=(await sr.json() as any[]).filter(x=>x.session_type==="study");if(!sessions.length)return;
- const ids=[...new Set(sessions.map(x=>x.user_id))];
- const plansUrl=new URL(base+"/rest/v1/exam_study_plans");plansUrl.searchParams.set("select","user_id,email_enabled,reminder_minutes");plansUrl.searchParams.set("user_id","in.("+ids.join(",")+")");
- const pr=await fetch(plansUrl,{headers});if(!pr.ok)throw new Error("Exam study plan query failed: HTTP "+pr.status);
- const plans=await pr.json() as any[];const planByUser=new Map(plans.map(x=>[x.user_id,x]));
- const emails=new Map<string,string>();for(const userId of ids){const ur=await fetch(base+"/auth/v1/admin/users/"+userId,{headers});if(ur.ok){const u=await ur.json() as {email?:string};if(u.email)emails.set(userId,u.email);}}
- const queue:any[]=[];
- for(const session of sessions){
-  const plan=planByUser.get(session.user_id);if(!plan||plan.email_enabled===false||!emails.has(session.user_id))continue;
-  const offsets=(Array.isArray(plan.reminder_minutes)&&plan.reminder_minutes.length?plan.reminder_minutes:[30,10]).map(Number).filter((n:number)=>n>0&&n<=180);
-  for(const offset of offsets){
-   const scheduledFor=new Date(new Date(session.scheduled_start).getTime()-offset*60000);
-   // The minute cron queues only reminders that are due now; it does not send stale reminders after a long outage.
-   if(scheduledFor.getTime()<now.getTime()-2*60000||scheduledFor>now)continue;
-   queue.push({user_id:session.user_id,session_id:session.id,recipient_email:emails.get(session.user_id),reminder_kind:"study_session_"+offset,scheduled_for:scheduledFor.toISOString(),delivery_state:"queued"});
+ const sessions=await sr.json() as any[];
+ if(sessions.length){
+  const ids=[...new Set(sessions.map(x=>x.user_id))];
+  const [planResponse,prefResponse,pushResponse]=await Promise.all([
+   fetch(base+"/rest/v1/exam_study_plans?select=user_id,email_enabled,reminder_minutes&user_id=in.("+ids.join(",")+")",{headers}),
+   fetch(base+"/rest/v1/user_preferences?select=user_id,email_notifications_enabled,push_enabled&user_id=in.("+ids.join(",")+")",{headers}),
+   fetch(base+"/rest/v1/push_subscriptions?select=user_id&user_id=in.("+ids.join(",")+")",{headers})
+  ]);
+  if(!planResponse.ok)throw new Error("Exam study plan query failed: HTTP "+planResponse.status);
+  const plans=await planResponse.json() as any[];
+  const preferences=prefResponse.ok?await prefResponse.json() as any[]:[];
+  const subscriptions=pushResponse.ok?await pushResponse.json() as any[]:[];
+  const planByUser=new Map(plans.map(x=>[x.user_id,x]));
+  const prefByUser=new Map(preferences.map(x=>[x.user_id,x]));
+  const pushUsers=new Set(subscriptions.map(x=>x.user_id));
+  const emails=new Map<string,string>();
+  if(env.RESEND_API_KEY&&env.EMAIL_FROM){
+   for(const userId of ids){
+    const userResponse=await fetch(base+"/auth/v1/admin/users/"+userId,{headers});
+    if(userResponse.ok){const user=await userResponse.json() as {email?:string};if(user.email)emails.set(userId,user.email);}
+   }
+  }
+  const reminderRows:any[]=[];const emailQueue:any[]=[];
+  for(const session of sessions){
+   const plan=planByUser.get(session.user_id)||{};
+   const pref=prefByUser.get(session.user_id)||{};
+   const offsets=(Array.isArray(plan.reminder_minutes)&&plan.reminder_minutes.length?plan.reminder_minutes:[30,10]).map(Number).filter((n:number)=>n>0&&n<=180);
+   for(const offset of offsets){
+    const scheduledFor=new Date(new Date(session.scheduled_start).getTime()-offset*60000);
+    if(scheduledFor.getTime()<now.getTime()-2*60000||scheduledFor>now)continue;
+    const title="Study session · "+session.course_code;
+    const message="Your "+String(session.session_type||"study").replace("_"," ")+" session for "+session.course_title+" starts in "+offset+" minutes. It is scheduled for "+new Intl.DateTimeFormat("en-NG",{timeZone:"Africa/Lagos",hour:"numeric",minute:"2-digit"}).format(new Date(session.scheduled_start))+".";
+    reminderRows.push({user_id:session.user_id,target_type:"exam_study_session",target_id:session.id,occurrence_starts_at:session.scheduled_start,reminder_offset_minutes:offset,title,message,channel:"in_app",due_at:scheduledFor.toISOString(),status:"pending"});
+    if(pref.push_enabled!==false&&pushUsers.has(session.user_id)){
+     reminderRows.push({user_id:session.user_id,target_type:"exam_study_session",target_id:session.id,occurrence_starts_at:session.scheduled_start,reminder_offset_minutes:offset,title,message,channel:"push",due_at:scheduledFor.toISOString(),status:"pending"});
+    }
+    if(env.RESEND_API_KEY&&env.EMAIL_FROM&&plan.email_enabled!==false&&pref.email_notifications_enabled!==false&&emails.has(session.user_id)){
+     emailQueue.push({user_id:session.user_id,session_id:session.id,recipient_email:emails.get(session.user_id),reminder_kind:"study_session_"+offset,scheduled_for:scheduledFor.toISOString(),delivery_state:"queued"});
+    }
+   }
+  }
+  if(reminderRows.length){
+   const reminderUrl=new URL(base+"/rest/v1/reminders");reminderUrl.searchParams.set("on_conflict","user_id,target_id,occurrence_starts_at,reminder_offset_minutes,channel");
+   const inserted=await fetch(reminderUrl,{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(reminderRows)});
+   if(!inserted.ok)throw new Error("Could not queue exam study notifications: HTTP "+inserted.status+" "+(await inserted.text()).slice(0,300));
+  }
+  if(emailQueue.length){
+   const insertUrl=new URL(base+"/rest/v1/exam_reminder_outbox");insertUrl.searchParams.set("on_conflict","session_id,reminder_kind,scheduled_for");
+   const inserted=await fetch(insertUrl,{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(emailQueue)});
+   if(!inserted.ok)throw new Error("Could not queue exam reminder emails: HTTP "+inserted.status+" "+(await inserted.text()).slice(0,300));
   }
  }
- if(queue.length){
-  const insertUrl=new URL(base+"/rest/v1/exam_reminder_outbox");insertUrl.searchParams.set("on_conflict","session_id,reminder_kind,scheduled_for");
-  const inserted=await fetch(insertUrl,{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(queue)});
-  if(!inserted.ok)throw new Error("Could not queue exam reminders: HTTP "+inserted.status+" "+(await inserted.text()).slice(0,300));
- }
+ if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return;
  const dueUrl=new URL(base+"/rest/v1/exam_reminder_outbox");
  dueUrl.searchParams.set("select","id,user_id,session_id,recipient_email,reminder_kind,scheduled_for,attempt_count");
  dueUrl.searchParams.set("delivery_state","eq.queued");dueUrl.searchParams.set("scheduled_for","lte."+now.toISOString());dueUrl.searchParams.set("limit","40");
@@ -324,13 +354,14 @@ async function processExamStudyReminders(env:Env){
   let state="failed",providerId:string|null=null,errorMessage:string|null=null;
   try{
    const recipient=String(reminder.recipient_email||"");if(!recipient.includes("@"))throw new Error("No email address is registered for this account.");
-   const sessionResponse=await fetch(base+"/rest/v1/exam_study_sessions?select=course_code,course_title,scheduled_start,duration_minutes&id=eq."+reminder.session_id,{headers});
+   const sessionResponse=await fetch(base+"/rest/v1/exam_study_sessions?select=course_code,course_title,scheduled_start,duration_minutes,session_type&id=eq."+reminder.session_id,{headers});
    if(!sessionResponse.ok)throw new Error("Could not retrieve the study session details.");
    const rows=await sessionResponse.json() as any[];const session=rows[0];if(!session)throw new Error("The study session no longer exists.");
    const when=new Intl.DateTimeFormat("en-NG",{timeZone:"Africa/Lagos",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}).format(new Date(session.scheduled_start));
    const escape=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
-   const title=reminder.reminder_kind.endsWith("_30")?"Your study session starts in 30 minutes":"Your study session starts in 10 minutes";
-   const html="<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:30px;color:#17243a'><p style='color:#3567d6;font-weight:bold;letter-spacing:2px'>VALUE TIME · STUDY REMINDER</p><h1 style='font-size:24px'>"+title+"</h1><p style='font-size:17px;font-weight:700'>"+escape(session.course_code)+" · "+escape(session.course_title)+"</p><p style='color:#64748b;line-height:1.7'>Your planned "+session.duration_minutes+"-minute study session is scheduled for "+escape(when)+". Get your notes and practice questions ready.</p><p style='margin-top:28px;color:#8793a5;font-size:12px'>You can manage your study plan in Value Time → Study & Learning → Exam Preparation Centre.</p></div>";
+   const offset=Number(String(reminder.reminder_kind).replace("study_session_",""))||10;
+   const title="Your study session starts in "+offset+" minutes";
+   const html="<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:30px;color:#17243a'><p style='color:#3567d6;font-weight:bold;letter-spacing:2px'>VALUE TIME · STUDY REMINDER</p><h1 style='font-size:24px'>"+title+"</h1><p style='font-size:17px;font-weight:700'>"+escape(session.course_code)+" · "+escape(session.course_title)+"</p><p style='color:#64748b;line-height:1.7'>Your planned "+escape(String(session.session_type||"study").replace("_"," "))+" session ("+session.duration_minutes+" minutes) is scheduled for "+escape(when)+". Get your notes and practice questions ready.</p><p style='margin-top:28px;color:#8793a5;font-size:12px'>Manage your course plan in Value Time → Study & Learning → Exam Preparation Centre.</p></div>";
    providerId=await sendEmail(env,recipient,"Value Time study reminder · "+session.course_code,html);state="sent";
   }catch(error){errorMessage=error instanceof Error?error.message:"Study reminder delivery failed.";}
   const retry=state==="failed"&&Number(reminder.attempt_count||0)+1<3;
@@ -338,7 +369,6 @@ async function processExamStudyReminders(env:Env){
   await fetch(base+"/rest/v1/exam_reminder_events",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({reminder_id:reminder.id,event_type:state,provider_event_id:providerId,event_payload:{error:errorMessage,attempt:Number(reminder.attempt_count||0)+1}})});
  }
 }
-
 async function processAbuPortalChecks(env:Env){
  const base=env.SUPABASE_URL.replace(/\/$/,"");const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const q=new URL(base+"/rest/v1/user_preferences");q.searchParams.set("select","user_id,timezone,abu_portal_check_times,push_enabled");q.searchParams.set("abu_portal_check_enabled","eq.true");

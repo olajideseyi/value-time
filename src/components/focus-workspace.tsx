@@ -77,6 +77,17 @@ export default function FocusWorkspace() {
   }, [today]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const linkedTitle = params.get("title");
+    const linkedCode = params.get("courseCode");
+    if (linkedTitle) setFocusTitle(linkedTitle);
+    if (linkedCode) {
+      const linkedCourse = courses.find(course => course.code === linkedCode);
+      if (linkedCourse) setCourseId(linkedCourse.id);
+    }
+  }, [courses]);
+
+  useEffect(() => {
     let active = true;
     (async () => {
       if (!supabase) { setError("Your workspace is unavailable. Please try again."); setLoading(false); return; }
