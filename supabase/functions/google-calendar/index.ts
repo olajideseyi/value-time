@@ -148,6 +148,32 @@ async function syncCalendar(db: ReturnType<typeof adminClient>, userId: string, 
   let imported = 0, exported = 0, updated = 0, skippedAllDay = 0, cancelled = 0;
   const remoteIds = new Set<string>();
 
+  // Study-plan regeneration and deletion soft-disable linked timetable rows.
+  // Remove their remote events before importing the calendar again.
+  const { data: pendingDeletes, error: pendingDeleteError } = await db.from("schedule_entries")
+    .select("id,google_calendar_event_id")
+    .eq("user_id", userId)
+    .eq("google_calendar_delete_pending", true);
+  if (pendingDeleteError) throw pendingDeleteError;
+  for (const row of pendingDeletes ?? []) {
+    if (row.google_calendar_event_id) {
+      const deleteUrl = "https://www.googleapis.com/calendar/v3/calendars/" +
+        encodeURIComponent(connection.calendar_id || "primary") + "/events/" +
+        encodeURIComponent(row.google_calendar_event_id);
+      const response = await fetch(deleteUrl, { method: "DELETE", headers: { Authorization: "Bearer " + accessToken } });
+      if (!response.ok && response.status !== 404 && response.status !== 410) {
+        throw new Error("Could not remove a retired study event from Google Calendar (" + response.status + ").");
+      }
+    }
+    const { error } = await db.from("schedule_entries").update({
+      google_calendar_event_id: null,
+      google_calendar_event_etag: null,
+      google_calendar_delete_pending: false,
+      google_calendar_synced_at: now.toISOString(),
+    }).eq("id", row.id).eq("user_id", userId);
+    if (error) throw error;
+  }
+
   do {
     const url = new URL("https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(connection.calendar_id || "primary") + "/events");
     url.searchParams.set("timeMin", timeMin);
