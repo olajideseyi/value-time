@@ -531,3 +531,4 @@ export default {async scheduled(_event:WorkerScheduledController,env:Env,ctx:Wor
  const config=checkRequiredConfig(env);
  return Response.json({service:"value-time-reminder-worker",status:config.missing.length?"configuration_incomplete":"running",required_missing:config.missing,optional_present:config.optional},{headers:corsHeaders});
 }};
+// Reminder Worker deployment is automated from main via GitHub Actions.
