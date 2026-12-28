@@ -279,6 +279,67 @@ async function processReminders(env:Env){
 }
 
 
+
+async function processExamStudyReminders(env:Env){
+ if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return;
+ const base=env.SUPABASE_URL.replace(/\\/$/,"");
+ const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
+ const now=new Date(),horizon=new Date(now.getTime()+24*60*60*1000);
+ const sessionsUrl=new URL(base+"/rest/v1/exam_study_sessions");
+ sessionsUrl.searchParams.set("select","id,user_id,course_code,course_title,scheduled_start,duration_minutes,status");
+ sessionsUrl.searchParams.set("status","eq.planned");sessionsUrl.searchParams.set("scheduled_start","gt."+now.toISOString());
+ sessionsUrl.searchParams.append("and","(scheduled_start.lte."+horizon.toISOString()+")");sessionsUrl.searchParams.set("limit","500");
+ const sr=await fetch(sessionsUrl,{headers});if(!sr.ok)throw new Error("Exam study sessions query failed: HTTP "+sr.status+" "+(await sr.text()).slice(0,300));
+ const sessions=await sr.json() as any[];if(!sessions.length)return;
+ const ids=[...new Set(sessions.map(x=>x.user_id))];
+ const plansUrl=new URL(base+"/rest/v1/exam_study_plans");plansUrl.searchParams.set("select","user_id,email_enabled,reminder_minutes");plansUrl.searchParams.set("user_id","in.("+ids.join(",")+")");
+ const pr=await fetch(plansUrl,{headers});if(!pr.ok)throw new Error("Exam study plan query failed: HTTP "+pr.status);
+ const plans=await pr.json() as any[];const planByUser=new Map(plans.map(x=>[x.user_id,x]));
+ const queue:any[]=[];
+ for(const session of sessions){
+  const plan=planByUser.get(session.user_id);if(!plan||plan.email_enabled===false)continue;
+  const offsets=(Array.isArray(plan.reminder_minutes)&&plan.reminder_minutes.length?plan.reminder_minutes:[30,10]).map(Number).filter((n:number)=>n>0&&n<=180);
+  for(const offset of offsets){
+   const scheduledFor=new Date(new Date(session.scheduled_start).getTime()-offset*60000);
+   // The minute cron queues only reminders that are due now; it does not send stale reminders after a long outage.
+   if(scheduledFor.getTime()<now.getTime()-2*60000||scheduledFor>now)continue;
+   queue.push({user_id:session.user_id,session_id:session.id,recipient_email:"pending",reminder_kind:"study_session_"+offset,scheduled_for:scheduledFor.toISOString(),delivery_state:"queued"});
+  }
+ }
+ if(queue.length){
+  const insertUrl=new URL(base+"/rest/v1/exam_reminder_outbox");insertUrl.searchParams.set("on_conflict","session_id,reminder_kind,scheduled_for");
+  const inserted=await fetch(insertUrl,{method:"POST",headers:{...headers,Prefer:"resolution=ignore-duplicates,return=minimal"},body:JSON.stringify(queue)});
+  if(!inserted.ok)throw new Error("Could not queue exam reminders: HTTP "+inserted.status+" "+(await inserted.text()).slice(0,300));
+ }
+ const dueUrl=new URL(base+"/rest/v1/exam_reminder_outbox");
+ dueUrl.searchParams.set("select","id,user_id,session_id,recipient_email,reminder_kind,scheduled_for,attempt_count");
+ dueUrl.searchParams.set("delivery_state","eq.queued");dueUrl.searchParams.set("scheduled_for","lte."+now.toISOString());dueUrl.searchParams.set("limit","40");
+ const dr=await fetch(dueUrl,{headers});if(!dr.ok)throw new Error("Exam reminder outbox query failed: HTTP "+dr.status);
+ const due=await dr.json() as any[];
+ for(const reminder of due){
+  const claimUrl=new URL(base+"/rest/v1/exam_reminder_outbox");claimUrl.searchParams.set("id","eq."+reminder.id);claimUrl.searchParams.set("delivery_state","eq.queued");
+  const claimed=await fetch(claimUrl,{method:"PATCH",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({delivery_state:"sending",attempt_count:Number(reminder.attempt_count||0)+1,updated_at:new Date().toISOString()})});
+  if(!claimed.ok)continue;const claimedRows=await claimed.json() as any[];if(!claimedRows.length)continue;
+  let state="failed",providerId:string|null=null,errorMessage:string|null=null;
+  try{
+   const userResponse=await fetch(base+"/auth/v1/admin/users/"+reminder.user_id,{headers});
+   if(!userResponse.ok)throw new Error("Could not retrieve the study reminder recipient.");
+   const user=await userResponse.json() as {email?:string};if(!user.email)throw new Error("No email address is registered for this account.");
+   const sessionResponse=await fetch(base+"/rest/v1/exam_study_sessions?select=course_code,course_title,scheduled_start,duration_minutes&id=eq."+reminder.session_id,{headers});
+   if(!sessionResponse.ok)throw new Error("Could not retrieve the study session details.");
+   const rows=await sessionResponse.json() as any[];const session=rows[0];if(!session)throw new Error("The study session no longer exists.");
+   const when=new Intl.DateTimeFormat("en-NG",{timeZone:"Africa/Lagos",weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}).format(new Date(session.scheduled_start));
+   const escape=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+   const title=reminder.reminder_kind.endsWith("_30")?"Your study session starts in 30 minutes":"Your study session starts in 10 minutes";
+   const html="<div style='font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:30px;color:#17243a'><p style='color:#3567d6;font-weight:bold;letter-spacing:2px'>VALUE TIME · STUDY REMINDER</p><h1 style='font-size:24px'>"+title+"</h1><p style='font-size:17px;font-weight:700'>"+escape(session.course_code)+" · "+escape(session.course_title)+"</p><p style='color:#64748b;line-height:1.7'>Your planned "+session.duration_minutes+"-minute study session is scheduled for "+escape(when)+". Get your notes and practice questions ready.</p><p style='margin-top:28px;color:#8793a5;font-size:12px'>You can manage your study plan in Value Time → Study & Learning → Exam Preparation Centre.</p></div>";
+   providerId=await sendEmail(env,user.email,"Value Time study reminder · "+session.course_code,html);state="sent";
+  }catch(error){errorMessage=error instanceof Error?error.message:"Study reminder delivery failed.";}
+  const retry=state==="failed"&&Number(reminder.attempt_count||0)+1<3;
+  await fetch(claimUrl,{method:"PATCH",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({delivery_state:retry?"queued":state,provider_message_id:providerId,last_error:errorMessage,scheduled_for:retry?new Date(Date.now()+5*60000).toISOString():reminder.scheduled_for,updated_at:new Date().toISOString()})});
+  await fetch(base+"/rest/v1/exam_reminder_events",{method:"POST",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({reminder_id:reminder.id,event_type:state,provider_event_id:providerId,event_payload:{error:errorMessage,attempt:Number(reminder.attempt_count||0)+1}})});
+ }
+}
+
 async function processAbuPortalChecks(env:Env){
  const base=env.SUPABASE_URL.replace(/\/$/,"");const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const q=new URL(base+"/rest/v1/user_preferences");q.searchParams.set("select","user_id,timezone,abu_portal_check_times,push_enabled");q.searchParams.set("abu_portal_check_enabled","eq.true");
@@ -357,6 +418,7 @@ export default {async scheduled(_event:WorkerScheduledController,env:Env,ctx:Wor
   runScheduledJob("upcoming_item_reminders",()=>processUpcomingItemReminders(env)),
   runScheduledJob("recurring_tasks",()=>processRecurringTasks(env)),
   runScheduledJob("pending_reminders",()=>processReminders(env)),
+  runScheduledJob("exam_study_email_reminders",()=>processExamStudyReminders(env)),
   runScheduledJob("daily_summaries",()=>processDailySummaries(env)),
   runScheduledJob("abu_portal_checks",()=>processAbuPortalChecks(env))
  ]));
