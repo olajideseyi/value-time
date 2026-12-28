@@ -286,11 +286,11 @@ async function processExamStudyReminders(env:Env){
  const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const now=new Date(),horizon=new Date(now.getTime()+24*60*60*1000);
  const sessionsUrl=new URL(base+"/rest/v1/exam_study_sessions");
- sessionsUrl.searchParams.set("select","id,user_id,course_code,course_title,scheduled_start,duration_minutes,status");
+ sessionsUrl.searchParams.set("select","id,user_id,course_code,course_title,scheduled_start,duration_minutes,status,session_type");
  sessionsUrl.searchParams.set("status","eq.planned");sessionsUrl.searchParams.set("scheduled_start","gt."+now.toISOString());
  sessionsUrl.searchParams.append("and","(scheduled_start.lte."+horizon.toISOString()+")");sessionsUrl.searchParams.set("limit","500");
  const sr=await fetch(sessionsUrl,{headers});if(!sr.ok)throw new Error("Exam study sessions query failed: HTTP "+sr.status+" "+(await sr.text()).slice(0,300));
- const sessions=await sr.json() as any[];if(!sessions.length)return;
+ const sessions=(await sr.json() as any[]).filter(x=>x.session_type==="study");if(!sessions.length)return;
  const ids=[...new Set(sessions.map(x=>x.user_id))];
  const plansUrl=new URL(base+"/rest/v1/exam_study_plans");plansUrl.searchParams.set("select","user_id,email_enabled,reminder_minutes");plansUrl.searchParams.set("user_id","in.("+ids.join(",")+")");
  const pr=await fetch(plansUrl,{headers});if(!pr.ok)throw new Error("Exam study plan query failed: HTTP "+pr.status);
