@@ -31,6 +31,8 @@ create table if not exists public.exam_study_sessions (
   updated_at timestamptz not null default now()
 );
 create index if not exists exam_study_sessions_user_start_idx on public.exam_study_sessions(user_id,scheduled_start);
+alter table public.exam_study_sessions add column if not exists is_generated boolean not null default false;
+create index if not exists exam_study_sessions_generated_idx on public.exam_study_sessions(user_id,scheduled_start) where is_generated=true;
 alter table public.exam_study_plans enable row level security;
 alter table public.exam_study_sessions enable row level security;
 drop policy if exists exam_study_plans_own on public.exam_study_plans;
