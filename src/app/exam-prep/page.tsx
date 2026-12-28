@@ -23,7 +23,7 @@ const cbt=[
 ] as const;
 const register=[...written.map(x=>({course_code:x[0],course_title:x[1],exam_date:x[2],kind:"Written"})),...cbt.map(x=>({course_code:x[0],course_title:x[1],exam_date:"",kind:"CBT"}))];
 const days=[["Sun",0],["Mon",1],["Tue",2],["Wed",3],["Thu",4],["Fri",5],["Sat",6]] as const;
-const defaultPreferences=()=>register.map((course,i)=>({course_code:course.course_code,course_title:course.course_title,enabled:true,preferred_start_time:["16:00","17:30","19:00","20:30"][i%4],duration_minutes:50,study_days:[i%7,(i+3)%7],session_type:"study"}));
+const defaultPreferences=()=>register.map((course,i)=>({course_code:course.course_code,course_title:course.course_title,enabled:true,preferred_start_time:["15:00","16:00","17:00","18:00","19:00"][i%5],duration_minutes:50,study_days:[i%7,(i+1)%7],session_type:"study"}));
 const dateKey=(d:Date)=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const fmt=(v:string)=>new Date(v).toLocaleString("en-NG",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
 const localTime=(v:string)=>new Date(v).toLocaleTimeString("en-NG",{hour:"2-digit",minute:"2-digit"});
@@ -105,6 +105,16 @@ export default function ExamPrepPage(){
   const preferenceRows=coursePrefs.map(x=>({user_id:uid,course_code:x.course_code,course_title:x.course_title,enabled:x.enabled,preferred_start_time:x.preferred_start_time+":00",duration_minutes:Number(x.duration_minutes),study_days:x.study_days,session_type:x.session_type,updated_at:new Date().toISOString()}));
   const preferenceResult=await supabase.from("exam_course_preferences").upsert(preferenceRows,{onConflict:"user_id,course_code"});
   if(preferenceResult.error){setSaving(false);setError("Your plan settings could not be saved: "+preferenceResult.error.message);return;}
+  const oldGenerated=await supabase.from("exam_study_sessions").select("id").eq("user_id",uid).eq("status","planned").eq("is_generated",true).gte("scheduled_start",new Date().toISOString());
+  if(oldGenerated.error){setSaving(false);setError("Could not inspect the previous generated sessions: "+oldGenerated.error.message);return;}
+  const oldIds=(oldGenerated.data||[]).map((x:any)=>x.id);
+  if(oldIds.length){
+   const [cancelled,disabled]=await Promise.all([
+    supabase.from("reminders").update({status:"cancelled"}).eq("user_id",uid).eq("target_type","exam_study_session").in("target_id",oldIds).in("status",["pending","processing"]),
+    supabase.from("schedule_entries").update({is_active:false,google_calendar_delete_pending:true}).eq("user_id",uid).in("exam_study_session_id",oldIds)
+   ]);
+   if(cancelled.error||disabled.error){setSaving(false);setError("Could not safely retire the previous study reminders or calendar events: "+(cancelled.error?.message||disabled.error?.message));return;}
+  }
   const cleanup=await supabase.from("exam_study_sessions").delete().eq("user_id",uid).eq("status","planned").eq("is_generated",true).gte("scheduled_start",new Date().toISOString());
   if(cleanup.error){setSaving(false);setError("Your preferences were saved, but future generated sessions could not be refreshed: "+cleanup.error.message);return;}
   const inserted=generated.length?await supabase.from("exam_study_sessions").insert(generated).select("id,user_id,course_code,course_title,scheduled_start,duration_minutes,session_type,status"): {data:[],error:null};
@@ -128,10 +138,16 @@ export default function ExamPrepPage(){
   if(result.error){setError(result.error.message);return;}
   await syncSessionMirror(result.data);setEditing(null);setEditorOpen(false);await load();
  }
- async function removeSession(row:any){if(!supabase||!confirm("Delete this study session? Its linked timetable event will also be removed."))return;const {error:e}=await supabase.from("exam_study_sessions").delete().eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else await load();}
- async function markDone(row:any){if(!supabase)return;const {error:e}=await supabase.from("exam_study_sessions").update({status:"completed",completed_minutes:row.duration_minutes,updated_at:new Date().toISOString()}).eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else await load();}
+ async function removeSession(row:any){
+  if(!supabase||!confirm("Delete this study session? Its linked timetable event will be retired on the next Google Calendar sync."))return;
+  await supabase.from("reminders").update({status:"cancelled"}).eq("user_id",uid).eq("target_type","exam_study_session").eq("target_id",row.id).in("status",["pending","processing"]);
+  await supabase.from("schedule_entries").update({is_active:false,google_calendar_delete_pending:true}).eq("user_id",uid).eq("exam_study_session_id",row.id);
+  const {error:e}=await supabase.from("exam_study_sessions").delete().eq("id",row.id).eq("user_id",uid);
+  if(e)setError(e.message);else{window.dispatchEvent(new Event("valuetime:reminders-changed"));await load();}
+ }
+ async function markDone(row:any){if(!supabase)return;const {error:e}=await supabase.from("exam_study_sessions").update({status:"completed",completed_minutes:row.duration_minutes,updated_at:new Date().toISOString()}).eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else{await supabase.from("reminders").update({status:"cancelled"}).eq("user_id",uid).eq("target_type","exam_study_session").eq("target_id",row.id).in("status",["pending","processing"]);window.dispatchEvent(new Event("valuetime:reminders-changed"));await load();}}
  async function undoDone(row:any){if(!supabase)return;const {error:e}=await supabase.from("exam_study_sessions").update({status:"planned",completed_minutes:0,updated_at:new Date().toISOString()}).eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else{setNotice("Completion undone. This session is back in your planned study list.");await load();}}
- async function markMissed(row:any){if(!supabase)return;const {error:e}=await supabase.from("exam_study_sessions").update({status:"missed",updated_at:new Date().toISOString()}).eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else await load();}
+ async function markMissed(row:any){if(!supabase)return;const {error:e}=await supabase.from("exam_study_sessions").update({status:"missed",updated_at:new Date().toISOString()}).eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else{await supabase.from("reminders").update({status:"cancelled"}).eq("user_id",uid).eq("target_type","exam_study_session").eq("target_id",row.id).in("status",["pending","processing"]);window.dispatchEvent(new Event("valuetime:reminders-changed"));await load();}}
  async function restoreSession(row:any){if(!supabase)return;const {error:e}=await supabase.from("exam_study_sessions").update({status:"planned",completed_minutes:0,updated_at:new Date().toISOString()}).eq("id",row.id).eq("user_id",uid);if(e)setError(e.message);else{setNotice("Session restored to your planned study list.");await load();}}
  async function setReadiness(code:string,score:number){if(!supabase)return;const {error:e}=await supabase.from("exam_course_progress").upsert({user_id:uid,course_code:code,readiness_score:score,updated_at:new Date().toISOString()},{onConflict:"user_id,course_code"});if(e)setError(e.message);else setCourseProgress(old=>({...old,[code]:score}));}
  function editSession(row:any){setEditing(row);setEditorOpen(true);setDraft({course_code:row.course_code,course_title:row.course_title,scheduled_start:new Date(row.scheduled_start).toISOString().slice(0,16),duration_minutes:row.duration_minutes,session_type:row.session_type});}
