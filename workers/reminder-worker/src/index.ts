@@ -77,7 +77,7 @@ async function deliverPush(env:Env,base:string,headers:Record<string,string>,use
  let delivered=0;const failures:string[]=[];
  for(const subscription of subscriptions){
   try{
-   const result=await sendWebPush(env,subscription,{title:reminder.title,body:reminder.message||"Your scheduled reminder is due.",url:"/reminders",tag:reminder.id});
+   const result=await sendWebPush(env,subscription,{title:reminder.title,body:reminder.message||"Your scheduled reminder is due.",url:reminder.target_type==="exam_study_session"?"/exam-prep":"/reminders",tag:reminder.id});
    if(result.expired){await fetch(base+"/rest/v1/push_subscriptions?id=eq."+subscription.id,{method:"DELETE",headers});continue;}
    delivered++;await fetch(base+"/rest/v1/push_subscriptions?id=eq."+subscription.id,{method:"PATCH",headers:{...headers,Prefer:"return=minimal"},body:JSON.stringify({last_success_at:new Date().toISOString()})});
   }catch(error){failures.push(error instanceof Error?error.message:"Push delivery failed.");}
