@@ -511,3 +511,69 @@
 @media(max-width:1250px){.calendar-week-board{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){.calendar-heading-row{align-items:flex-start}.calendar-heading-row h2{font-size:20px}.calendar-week-board{grid-template-columns:repeat(2,minmax(0,1fr))}.calendar-zone-label{width:100%;margin-left:0}.calendar-agenda-items article{grid-template-columns:1fr auto}.calendar-agenda-items article>span{grid-column:1}.calendar-date-control{margin-left:auto}}
 @media(max-width:430px){.calendar-heading-row{display:grid}.calendar-add-button{width:100%}.calendar-week-board{grid-template-columns:1fr}.calendar-week-column{min-height:150px}}
+
+
+.exam-plan-end{display:grid;grid-template-columns:minmax(190px,260px) 1fr;gap:16px;align-items:end;margin:20px 0 14px;padding:14px;background:#f7f9fc;border:1px solid #e9eef5;border-radius:11px}
+.exam-plan-end label{display:grid;gap:7px;color:#526078;font-size:11px;font-weight:700}
+.exam-plan-end input{height:40px;border:1px solid #dfe7f1;border-radius:8px;padding:0 10px;background:#fff;color:#263b5b}
+.exam-plan-end p{font-size:10px;line-height:1.6;color:#8290a3;margin:0}
+.exam-course-pref-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0 20px}
+.exam-course-pref-card{min-width:0;border:1px solid #e7edf4;border-radius:12px;padding:14px;background:#fff;transition:opacity .15s,border-color .15s}
+.exam-course-pref-card.disabled{background:#f8f9fb;opacity:.68}
+.exam-course-pref-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+.exam-course-pref-head>div{display:grid;gap:5px;min-width:0}
+.exam-course-code{font-size:9px;font-weight:800;letter-spacing:.9px;color:#4772c2}
+.exam-course-pref-head strong{font-size:12px;line-height:1.5;color:#293d5b;overflow-wrap:anywhere}
+.exam-course-pref-head small{font-size:9px;line-height:1.4;color:#8290a3}
+.exam-course-enabled{display:flex;align-items:center;gap:5px;white-space:nowrap;color:#6d7c91;font-size:9px;font-weight:700}
+.exam-course-enabled input{accent-color:#3567c8}
+.exam-course-pref-fields{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:13px}
+.exam-course-pref-fields label{display:grid;gap:6px;min-width:0;color:#697890;font-size:9px;font-weight:700}
+.exam-course-pref-fields input,.exam-course-pref-fields select{min-width:0;width:100%;height:36px;border:1px solid #e1e7ef;border-radius:7px;background:#fff;color:#344762;padding:0 7px;font-size:10px}
+.exam-course-pref-fields input:disabled,.exam-course-pref-fields select:disabled{background:#f2f4f7;color:#9aa4b2}
+.exam-course-pref-days{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.exam-course-pref-days>span{font-size:9px;color:#7d8a9d;font-weight:700}
+.exam-course-pref-days>div{display:flex;gap:4px;flex-wrap:wrap}
+.exam-course-pref-days button{width:27px;height:26px;border:1px solid #e1e7ef;border-radius:6px;background:#fff;color:#8591a2;font-size:8px}
+.exam-course-pref-days button.selected{background:#eaf1ff;border-color:#91ace4;color:#315eae;font-weight:800}
+.exam-course-pref-days button:disabled{opacity:.4;cursor:not-allowed}
+.exam-reminder-offsets{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:12px 0;border-top:1px solid #edf0f5}
+.exam-reminder-offsets>span{font-size:10px;color:#66758b;font-weight:700;margin-right:5px}
+.exam-reminder-offsets button{border:1px solid #e1e7ef;border-radius:20px;background:#fff;color:#75839a;padding:6px 10px;font-size:9px}
+.exam-reminder-offsets button.selected{background:#edf3ff;border-color:#9ab3e8;color:#315eae;font-weight:800}
+.exam-notification-card{display:flex;align-items:center;justify-content:space-between;gap:22px}
+.exam-notification-card h2{font:800 18px Manrope;color:#263b59;margin:7px 0}
+.exam-notification-card p{font-size:11px;line-height:1.65;color:#7d8ba0;max-width:720px;margin:0 0 5px}
+.exam-notification-card small{font-size:9px;color:#9aa5b4}
+.exam-notification-action{display:grid;justify-items:end;gap:9px;min-width:190px}
+.exam-notification-action>span{font-size:9px;color:#6e7d92}
+.exam-notification-action .exam-add{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.exam-notification-action .exam-add:disabled{opacity:.65}
+.exam-agenda-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.exam-agenda-day{min-width:0;border:1px solid #e7edf4;border-radius:11px;background:#fbfcfe;overflow:hidden}
+.exam-agenda-day.today{border-color:#7d9de0;box-shadow:inset 0 0 0 1px #7d9de0}
+.exam-agenda-day>header{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;background:#f1f5fa;border-bottom:1px solid #e7edf4}
+.exam-agenda-day>header span{font-size:8px;letter-spacing:1px;font-weight:800;color:#8290a4}
+.exam-agenda-day>header strong{font-size:12px;color:#263b5b}
+.exam-agenda-items{display:grid;gap:8px;padding:9px}
+.exam-session-card{display:grid;grid-template-columns:66px minmax(0,1fr);gap:8px 11px;padding:11px;border:1px solid #e8edf4;border-radius:9px;background:#fff;min-width:0}
+.exam-session-card.completed{border-left:3px solid #2b9a6b}
+.exam-session-card.missed{border-left:3px solid #c96a6a}
+.exam-session-time{display:grid;align-content:start;gap:4px}
+.exam-session-time strong{font-size:12px;color:#315b9f}
+.exam-session-time span{font-size:9px;color:#8b97a8}
+.exam-session-info{display:grid;gap:4px;min-width:0}
+.exam-session-info>span{font-size:8px;text-transform:uppercase;letter-spacing:.55px;color:#8190a4;font-weight:800}
+.exam-session-info>strong{font-size:11px;line-height:1.5;color:#2b3e5b;overflow-wrap:anywhere}
+.exam-session-actions{grid-column:1/-1;display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding-top:7px;border-top:1px solid #f0f2f5}
+.exam-session-actions button,.exam-session-actions a{display:inline-flex;align-items:center;gap:4px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;color:#65758c;padding:5px 7px;font-size:8px;text-decoration:none}
+.exam-session-actions button:first-child{color:#267a53;background:#f0faf4;border-color:#d9eee1}
+.exam-session-actions button.undo{color:#315eae;background:#edf3ff;border-color:#dce7fb}
+.exam-session-actions button.remove{color:#b45a5a}
+.exam-all-sessions{display:grid;gap:8px}
+.exam-all-sessions .exam-session-card{grid-template-columns:80px minmax(0,1fr)}
+.exam-week-toolbar{justify-content:flex-start}
+.exam-week-toolbar>strong{margin:0 auto}
+.exam-course-pref-grid+.exam-toggle-row{border-top:1px solid #edf0f5}
+@media(max-width:1050px){.exam-course-pref-grid{grid-template-columns:1fr}.exam-agenda-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.exam-plan-end{grid-template-columns:1fr}.exam-course-pref-fields{grid-template-columns:1fr 1fr}.exam-course-pref-fields label:last-child{grid-column:1/-1}.exam-course-pref-days{align-items:flex-start;flex-direction:column}.exam-notification-card{align-items:flex-start;flex-direction:column}.exam-notification-action{justify-items:start;min-width:0}.exam-agenda-grid{grid-template-columns:1fr}.exam-week-toolbar>strong{order:0;width:auto}.exam-session-card,.exam-all-sessions .exam-session-card{grid-template-columns:62px minmax(0,1fr)}.exam-session-actions{gap:4px}}
