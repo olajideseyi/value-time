@@ -96,6 +96,7 @@ export default function ExamPrepPage(){
     generated.push({user_id:uid,course_code:pref.course_code,course_title:pref.course_title,scheduled_start:at.toISOString(),duration_minutes:Number(pref.duration_minutes),session_type:pref.session_type,status:"planned",is_generated:true});
    }
   }
+  if(!generated.length){setError("No upcoming sessions match the selected course days and end date. Extend the end date or choose more study days.");return;}
   generated.sort((a,b)=>new Date(a.scheduled_start).getTime()-new Date(b.scheduled_start).getTime());
   const latestEndByDay=new Map<string,number>();
   for(const item of generated){const day=new Date(item.scheduled_start).toLocaleDateString("en-CA",{timeZone:"Africa/Lagos"});const startAt=new Date(item.scheduled_start).getTime();if(startAt<(latestEndByDay.get(day)||0)){setError("Two course sessions overlap on "+day+". Adjust the course times before generating the plan.");return;}latestEndByDay.set(day,startAt+item.duration_minutes*60000);}
@@ -125,7 +126,7 @@ export default function ExamPrepPage(){
  }
  async function syncSessionMirror(row:any){
   if(!supabase)return;
-  const payload={user_id:uid,exam_study_session_id:row.id,title:"Study · "+row.course_code+" — "+row.course_title,description:"Exam Preparation Centre · "+row.session_type+" session",activity_type:"personal",starts_at:row.scheduled_start,ends_at:new Date(new Date(row.scheduled_start).getTime()+Number(row.duration_minutes)*60000).toISOString(),timezone:"Africa/Lagos",reminder_minutes:reminderMinutes,is_active:true};
+  const payload={user_id:uid,exam_study_session_id:row.id,title:"Study · "+row.course_code+" — "+row.course_title,description:"Exam Preparation Centre · "+row.session_type+" session",activity_type:"personal",starts_at:row.scheduled_start,ends_at:new Date(new Date(row.scheduled_start).getTime()+Number(row.duration_minutes)*60000).toISOString(),timezone:"Africa/Lagos",reminder_minutes:reminderMinutes,is_active:true,google_calendar_delete_pending:false};
   const {data:existing}=await supabase.from("schedule_entries").select("id").eq("exam_study_session_id",row.id).maybeSingle();
   const result=existing?await supabase.from("schedule_entries").update(payload).eq("id",existing.id):await supabase.from("schedule_entries").insert(payload);
   if(result.error)setError("Study session saved, but its timetable link could not be updated: "+result.error.message);
@@ -133,7 +134,7 @@ export default function ExamPrepPage(){
  async function saveSession(){
   if(!supabase||!uid||!draft.scheduled_start)return;
   setError("");
-  const payload={user_id:uid,course_code:draft.course_code,course_title:draft.course_title,scheduled_start:new Date(draft.scheduled_start).toISOString(),duration_minutes:Number(draft.duration_minutes),session_type:draft.session_type,status:"planned"};
+  const payload={user_id:uid,course_code:draft.course_code,course_title:draft.course_title,scheduled_start:new Date(draft.scheduled_start).toISOString(),duration_minutes:Number(draft.duration_minutes),session_type:draft.session_type,status:"planned",is_generated:false};
   const result=editing?await supabase.from("exam_study_sessions").update(payload).eq("id",editing.id).eq("user_id",uid).select("*").single():await supabase.from("exam_study_sessions").insert(payload).select("*").single();
   if(result.error){setError(result.error.message);return;}
   await syncSessionMirror(result.data);setEditing(null);setEditorOpen(false);await load();
