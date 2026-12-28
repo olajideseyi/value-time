@@ -28,6 +28,7 @@ const groups=[
   {href:"/recorder",label:"Recorder & meetings",icon:Video}
  ]},
  {label:"STUDY & LEARNING",items:[
+  {href:"/exam-prep",label:"Exam Preparation Centre",icon:Target},
   {href:"/courses",label:"Courses & learning",icon:BookOpen},
   {href:"/assignments",label:"Assignments",icon:ClipboardList},
   {href:"/exams",label:"Exams & assessments",icon:CalendarDays},
