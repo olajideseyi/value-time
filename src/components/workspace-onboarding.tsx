@@ -16,7 +16,7 @@ export function WorkspaceOnboarding({onComplete}:{onComplete:()=>void}){
  const [selected,setSelected]=useState<string[]>([]);
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState("");
- function toggle(id:string){setSelected(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);}
+ function toggle(id:string){setSelected([id]);}
  async function save(){
   if(!supabase||!selected.length)return;
   setSaving(true);setError("");
@@ -28,11 +28,11 @@ export function WorkspaceOnboarding({onComplete}:{onComplete:()=>void}){
  }
  return <main className="workspace-onboarding"><section className="workspace-onboarding-panel">
   <span className="eyebrow muted">LET'S SET UP YOUR SPACE</span>
-  <h1>What will you use Value Time for?</h1>
-  <p>Choose the areas that matter to you. We'll organise your dashboard and navigation around your choices. You can change them later.</p>
+  <h1>Choose your workspace.</h1>
+  <p>Choose the workspace you want to use. Value Time will show only the menus and tools related to that workspace. You can switch workspaces later.</p>
   <div className="workspace-choice-grid">{choices.map(choice=>{const Icon=choice.icon;const active=selected.includes(choice.id);return <button type="button" key={choice.id} className={"workspace-choice"+(active?" selected":"")} aria-pressed={active} onClick={()=>toggle(choice.id)}><span className="workspace-choice-icon"><Icon size={21}/></span><span className="workspace-choice-copy"><strong>{choice.title}</strong><small>{choice.description}</small></span><span className="workspace-choice-check">{active?<Check size={16}/>:null}</span></button>})}</div>
   {error&&<p className="form-error">{error}</p>}
   <button type="button" className="primary-button full-button" disabled={!selected.length||saving} onClick={save}>{saving?"Setting up your workspace…":"Continue to my workspace"}<ArrowRight size={17}/></button>
-  <small className="workspace-onboarding-note">Select more than one if you use Value Time for different parts of your life.</small>
+  <small className="workspace-onboarding-note">You can change your active workspace at any time from My workspaces. Your saved information stays intact.</small>
  </section></main>;
 }
