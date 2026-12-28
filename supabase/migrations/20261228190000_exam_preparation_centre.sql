@@ -40,3 +40,58 @@ create policy exam_study_sessions_own on public.exam_study_sessions for all to a
 grant select,insert,update,delete on public.exam_study_plans,public.exam_study_sessions to authenticated;
 
 create unique index if not exists exam_study_sessions_schedule_unique on public.exam_study_sessions(user_id,scheduled_start,course_code,session_type);
+
+
+-- Per-course readiness remains private to the account owner.
+create table if not exists public.exam_course_progress (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  course_code text not null,
+  readiness_score smallint not null default 0 check (readiness_score between 0 and 5),
+  strengths text,
+  weak_topics text,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, course_code)
+);
+alter table public.exam_course_progress enable row level security;
+drop policy if exists exam_course_progress_own on public.exam_course_progress;
+create policy exam_course_progress_own on public.exam_course_progress for all to authenticated
+using (user_id=(select auth.uid())) with check (user_id=(select auth.uid()));
+grant select,insert,update,delete on public.exam_course_progress to authenticated;
+
+-- Durable reminder outbox and delivery event history. A scheduled sender must
+-- claim queued rows and update delivery_state from the provider's webhooks.
+create table if not exists public.exam_reminder_outbox (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  session_id uuid references public.exam_study_sessions(id) on delete cascade,
+  recipient_email text not null,
+  reminder_kind text not null default 'upcoming',
+  scheduled_for timestamptz not null,
+  delivery_state text not null default 'queued'
+    check (delivery_state in ('queued','sending','sent','delivered','bounced','failed','cancelled')),
+  provider_message_id text,
+  attempt_count integer not null default 0,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(session_id, reminder_kind, scheduled_for)
+);
+create index if not exists exam_reminder_outbox_due_idx
+  on public.exam_reminder_outbox(scheduled_for) where delivery_state='queued';
+create table if not exists public.exam_reminder_events (
+  id uuid primary key default gen_random_uuid(),
+  reminder_id uuid not null references public.exam_reminder_outbox(id) on delete cascade,
+  event_type text not null,
+  provider_event_id text,
+  event_payload jsonb not null default '{}'::jsonb,
+  occurred_at timestamptz not null default now()
+);
+alter table public.exam_reminder_outbox enable row level security;
+alter table public.exam_reminder_events enable row level security;
+drop policy if exists exam_reminder_outbox_own on public.exam_reminder_outbox;
+create policy exam_reminder_outbox_own on public.exam_reminder_outbox for select to authenticated
+using (user_id=(select auth.uid()));
+drop policy if exists exam_reminder_events_own on public.exam_reminder_events;
+create policy exam_reminder_events_own on public.exam_reminder_events for select to authenticated
+using (exists(select 1 from public.exam_reminder_outbox o where o.id=reminder_id and o.user_id=(select auth.uid())));
+grant select on public.exam_reminder_outbox,public.exam_reminder_events to authenticated;
