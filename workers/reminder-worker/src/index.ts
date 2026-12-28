@@ -282,7 +282,7 @@ async function processReminders(env:Env){
 
 async function processExamStudyReminders(env:Env){
  if(!env.RESEND_API_KEY||!env.EMAIL_FROM)return;
- const base=env.SUPABASE_URL.replace(/\\/$/,"");
+ const base=env.SUPABASE_URL.replace(/\/$/,"");
  const headers={apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"};
  const now=new Date(),horizon=new Date(now.getTime()+24*60*60*1000);
  const sessionsUrl=new URL(base+"/rest/v1/exam_study_sessions");
